@@ -60,7 +60,8 @@ Invoke-ScriptAnalyzer -Path . -Recurse -Severity Warning   # reported only; abou
 
 - Target **Windows PowerShell 5.1**: no `??`, no ternary, no `&&`/`||` chains, no pwsh-7-only cmdlets. UI scripts need `-STA`.
 - No modules: libraries are dot-sourced. Entry points wrap their main code in `if ($MyInvocation.InvocationName -ne '.') { ... }` so tests can dot-source them.
-- Formatting: PSScriptAnalyzer `Invoke-Formatter -Settings CodeFormattingOTBS` (4-space indent, `} catch {`, aligned hashtables). A PostToolUse hook (`.claude/hooks/format-ps.ps1`) formats `.ps1`/`.psm1` after every Edit/Write. To format by hand: `& .\.claude\hooks\format-ps.ps1 -Path <files>`. Files stay CRLF, ASCII or UTF-8 with BOM.
+- Formatting: `Invoke-Formatter -Settings .\PSScriptAnalyzerFormatting.psd1` (the shared copy of the OTBS preset: 4-space indent, `} catch {`, aligned hashtables). CI fails on unformatted `.ps1`/`.psm1` files. A PostToolUse hook (`.claude/hooks/format-ps.ps1`) formats `.ps1`/`.psm1` after every Edit/Write; it never fails the edit, writes only on change and keeps each file's encoding and line endings. To format by hand: `& .\.claude\hooks\format-ps.ps1 -Path <files>`. Files stay CRLF, ASCII or UTF-8 with BOM.
+- `git blame`: the one-time reformat is listed in `.git-blame-ignore-revs`. Run once per clone: `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 - `$ErrorActionPreference = 'Stop'` at the top of entry points.
 - Startup steps are `@{ Key; Name; Action }` run through `Invoke-WorkdayStep`. Actions return `New-WorkdayActionResult` (Ready/Skipped/Warning/Failed). Extend that result stream; don't duplicate step logic.
 - Record user-facing changes under `## Unreleased` in `CHANGELOG.md`.
