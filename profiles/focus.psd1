@@ -3,7 +3,7 @@
     Planning = @{ IncludeMeetings = $false }
     Steps = @{
         Outlook = $false
-        Firefox = $false
+        Music = $false
         Docker = $false
         Ollama = $false
         Dashboard = $false

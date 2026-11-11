@@ -2,8 +2,23 @@
 
 ## Unreleased
 
+### Changed
+
+- **Breaking for custom profiles:** `Steps.Firefox` is now `Steps.Music` and
+  `Steps.CopilotApp` is now `Steps.Assistant`; layout slots use `App = 'Music'` and
+  `App = 'Assistant'` without `ProcessNames`.
+
 ### Added
 
+- Per-PC settings in `%LOCALAPPDATA%\EverydayButton\local-settings.json` (plain JSON,
+  same keys as `workday.config.psd1`). A `-ConfigPath` profile still wins.
+- `Apps.Assistant` (`Copilot`, `Claude` or `None`) chooses the assistant desktop app
+  that startup opens, places and keeps visible. Claude is started from its standalone
+  install or the Microsoft Store app.
+- `Apps.Music` (`FirefoxWeb`, `SpotifyApp` or `None`). `SpotifyApp` opens the playlist
+  in the Spotify desktop app instead of the Firefox web player.
+- PCs with only new Outlook: startup opens new Outlook, and the meeting steps are
+  Skipped with an explanation instead of failing.
 - Optional focus-timer end-time shortcuts for the next meeting and the fixed
   12:00-13:00 lunch break. Outlook options refresh in the background; custom
   durations remain available, and paused shortcut blocks keep their deadline

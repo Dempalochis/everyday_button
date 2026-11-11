@@ -4,6 +4,8 @@ function New-WorkdayTestFixture {
     [void][IO.Directory]::CreateDirectory($oneDrive)
     $env:EVERYDAY_BUTTON_TEST_ONEDRIVE = $oneDrive
     $env:EVERYDAY_BUTTON_TEST_DATA = $root
+    # Never read this PC's real local-settings.json in tests; suites may write their own here.
+    $env:EVERYDAY_BUTTON_LOCAL_SETTINGS = Join-Path $root 'local-settings.json'
     Initialize-WorkdayConfiguration
     $config = Get-WorkdayConfiguration
     $config.Planning.OneDriveVariable = 'EVERYDAY_BUTTON_TEST_ONEDRIVE'

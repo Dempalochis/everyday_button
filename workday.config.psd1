@@ -10,6 +10,9 @@
         CalendarTimeoutSeconds = 60
     }
     Apps = @{
+        # Per-PC choices usually go in %LOCALAPPDATA%\EverydayButton\local-settings.json (see README).
+        Assistant = 'Copilot'      # Copilot | Claude | None
+        Music = 'FirefoxWeb'       # FirefoxWeb (PlaylistUrl in Firefox) | SpotifyApp (desktop app) | None
         PlaylistUrl = 'https://open.spotify.com/playlist/0W4Y0neZ8rOss8fPzGr317'
         PyCharmPaths = @('JetBrains\PyCharm 2026.2.3\bin\pycharm64.exe', 'JetBrains\PyCharm\bin\pycharm64.exe')
         DockerTimeoutSeconds = 120
@@ -18,7 +21,7 @@
     Steps = @{
         Mute = $true
         Outlook = $true
-        Firefox = $true
+        Music = $true
         PyCharm = $true
         PlanningFolder = $true
         Tasks = $true
@@ -30,15 +33,15 @@
         Dashboard = $true
         Health = $true
         Maintenance = $true
-        CopilotApp = $true
+        Assistant = $true
     }
     Layout = @{
         Monitor = 'Mouse'
         WindowTimeoutSeconds = 30
         Slots = @(
             @{ App = 'Outlook'; ProcessNames = @('OUTLOOK', 'olk'); Column = 0; Columns = 3; Row = 0; Rows = 1 }
-            @{ App = 'Firefox'; ProcessNames = @('firefox'); Column = 1; Columns = 3; Row = 0; Rows = 1 }
-            @{ App = 'CopilotApp'; ProcessNames = @('github', 'copilotapp', 'copilotapphost'); Column = 2; Columns = 3; Row = 0; Rows = 1 }
+            @{ App = 'Music'; Column = 1; Columns = 3; Row = 0; Rows = 1 }
+            @{ App = 'Assistant'; Column = 2; Columns = 3; Row = 0; Rows = 1 }
         )
     }
     Startup = @{

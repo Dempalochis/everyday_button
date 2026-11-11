@@ -57,9 +57,9 @@ $files[$profile] = @"
     Logging = @{ RootVariable = 'LOCALAPPDATA'; RelativeRoot = 'EverydayButton\demo'; Transcript = `$false }
     AI = @{ Synthetic = `$true }
     Steps = @{
-        Mute = `$false; Outlook = `$false; Firefox = `$false; PyCharm = `$false; PlanningFolder = `$false
+        Mute = `$false; Outlook = `$false; Music = `$false; PyCharm = `$false; PlanningFolder = `$false
         Tasks = `$true; Meetings = `$false; Docker = `$false; Ollama = `$false; Layout = `$false
-        Timer = `$true; Dashboard = `$true; Health = `$true; Maintenance = `$false; CopilotApp = `$false
+        Timer = `$true; Dashboard = `$true; Health = `$true; Maintenance = `$false; Assistant = `$false
     }
     Startup = @{ MinimizeWindows = `$false; WatchMaintenance = `$false; CloseAfterSeconds = 0; AutoStartSummary = `$false }
     Maintenance = @{ Docker = `$false; Ollama = `$false; Copilot = `$false; Windows = `$false; Defender = `$false }
