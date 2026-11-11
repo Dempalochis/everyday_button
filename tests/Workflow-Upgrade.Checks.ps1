@@ -212,8 +212,17 @@ try {
     $bottom = Get-ColumnBounds -Area $area -Column 0 -Columns 2 -Row 1 -Rows 2
     Assert (($top.Y + $top.Height) -eq $bottom.Y -and ($top.Height + $bottom.Height) -eq 1001) 'Multi-row layout lost pixels.'
     Add-Type -Path "$PSScriptRoot\..\Workday-Audio.cs"
-    $volume = [EverydayButton.Audio]::GetDefaultPlaybackVolume(0)
-    Assert ($volume -ge 0 -and $volume -le 1) 'Core Audio read-only interop failed.'
+    # Hosted CI runners have no audio endpoint: Core Audio returns E_NOTFOUND (0x80070490).
+    # Only that case is skipped; any other COM error still fails the check.
+    $volume = $null
+    try { $volume = [EverydayButton.Audio]::GetDefaultPlaybackVolume(0) }
+    catch {
+        $com = $_.Exception.InnerException -as [Runtime.InteropServices.COMException]
+        if (-not $com) { $com = $_.Exception -as [Runtime.InteropServices.COMException] }
+        if (-not $com -or $com.ErrorCode -ne [int]0x80070490) { throw }
+        Write-Host 'Skipped Core Audio check: no default playback device is present.'
+    }
+    if ($null -ne $volume) { Assert ($volume -ge 0 -and $volume -le 1) 'Core Audio read-only interop failed.' }
 
     & {
         function Get-CimInstance { return @{ LastBootUpTime = (Get-Date).AddDays(-10) } }
