@@ -32,8 +32,7 @@ Thumbs.db
 desktop.ini
 
 # Secrets / local env
-.env
-.env.*
+.env*
 
 # Claude Code local files
 .claude/worktrees/

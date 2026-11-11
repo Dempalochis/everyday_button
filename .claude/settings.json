@@ -5,18 +5,82 @@
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git blame:*)",
+      "Bash(git ls-files:*)",
+      "Bash(git rev-parse:*)",
+      "Bash(git branch --show-current)",
+      "Bash(git remote -v)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr diff:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh run view:*)",
+      "Bash(gh issue view:*)",
+      "Bash(gh issue list:*)",
+      "Bash(gh repo view:*)",
       "PowerShell(git status:*)",
       "PowerShell(git diff:*)",
       "PowerShell(git log:*)",
+      "PowerShell(git show:*)",
+      "PowerShell(git blame:*)",
+      "PowerShell(git ls-files:*)",
+      "PowerShell(git rev-parse:*)",
+      "PowerShell(git branch --show-current)",
+      "PowerShell(git remote -v)",
+      "PowerShell(gh pr view:*)",
+      "PowerShell(gh pr list:*)",
+      "PowerShell(gh pr diff:*)",
+      "PowerShell(gh pr checks:*)",
+      "PowerShell(gh run list:*)",
+      "PowerShell(gh run view:*)",
+      "PowerShell(gh issue view:*)",
+      "PowerShell(gh issue list:*)",
+      "PowerShell(gh repo view:*)",
+      "PowerShell(Import-Module Pester:*)",
       "PowerShell(Invoke-Pester:*)",
       "PowerShell(powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\\tests\\*)",
-      "PowerShell(Invoke-ScriptAnalyzer:*)"
+      "PowerShell(Import-Module PSScriptAnalyzer:*)",
+      "PowerShell(Invoke-ScriptAnalyzer:*)",
+      "PowerShell(Invoke-Formatter:*)",
+      "PowerShell(.\\start-of-day.bat:*)",
+      "PowerShell(.\\end-of-day.bat:*)",
+      "PowerShell(powershell.exe -NoProfile -STA -File .\\Workday-Tools.ps1:*)",
+      "PowerShell(.\\New-WorkdayDemo.ps1:*)"
+    ],
+    "ask": [
+      "PowerShell(.\\start-of-day.bat *-Maintenance*)"
     ],
     "deny": [
       "Read(./.env)",
-      "Read(./.env.*)",
+      "Read(./.env*)",
       "Read(**/.env)",
-      "Read(**/.env.*)"
+      "Read(**/.env*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.pfx)",
+      "Read(**/*.p12)",
+      "Read(**/secrets/**)",
+      "Read(**/credentials*)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Bash(cat *.env*)",
+      "PowerShell(Get-Content *.env*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh -NoProfile -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-ps.ps1\"",
+            "timeout": 60
+          }
+        ]
+      }
     ]
   }
 }
