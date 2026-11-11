@@ -31,8 +31,7 @@ try {
     Write-Host $form.Tag.Status.Text
     Write-Host $form.Tag.Summary.Text
     if ($form.Tag.Errors.Text) { Write-Host "Unavailable metric details: $($form.Tag.Errors.Text)" }
-}
-finally {
+} finally {
     $form.Close()
     $form.Dispose()
     [Windows.Forms.Application]::ExitThread()

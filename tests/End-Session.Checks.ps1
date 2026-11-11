@@ -113,8 +113,7 @@ Assert (-not (Get-EndSessionProtection -ProcessName 'notepad++' -Title 'Tasks'))
         catch [Microsoft.Management.Infrastructure.CimException] { $script:ownerNotFound = $_.Exception }
         Assert ($null -ne $script:ownerNotFound) 'The exited process did not reproduce the CIM ownership error.'
         Assert ($script:ownerNotFound.NativeErrorCode -eq [Microsoft.Management.Infrastructure.NativeErrorCode]::NotFound) 'Unexpected CIM ownership error.'
-    }
-    finally { $child.Dispose() }
+    } finally { $child.Dispose() }
 
     $script:cimQueries = 0
     function Get-CimInstance {
@@ -397,8 +396,7 @@ Initialize-WorkdayForms
         $state.MonitorFailed = $true
         Update-EndSessionControls -State $state
         Assert (-not $state.Shutdown.Enabled -and -not $state.CloseApps.Enabled) 'A failed monitor allowed further automated close/shutdown actions.'
-    }
-    finally {
+    } finally {
         if ($form.Tag.Worker) { $form.Tag.Worker.Stop(); $form.Tag.Worker.Dispose(); $form.Tag.Worker = $null }
         $form.Close()
         $form.Dispose()

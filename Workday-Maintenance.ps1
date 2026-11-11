@@ -10,5 +10,4 @@ try {
     $result = Invoke-WorkdayMaintenance
     if ($result -ne 0) { [void](Read-Host "`nMaintenance had errors. Review the transcript. Press Enter to close") }
     exit $result
-}
-finally { $mutex.Dispose() }
+} finally { $mutex.Dispose() }

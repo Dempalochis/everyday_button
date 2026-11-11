@@ -35,8 +35,6 @@ try {
             $path = Join-Path $root "$($day.ToString('yyyyMMdd'))-$purpose-draft.txt"
             [IO.File]::WriteAllText($path, $panel.Tag.Output.Text, [Text.UTF8Encoding]::new($false))
             Write-Host "$purpose live synthetic worker/UI output passed ($([int]$deadline.Elapsed.TotalSeconds)s): $path"
-        }
-        finally { Stop-WorkdaySummaryWorker -State $panel.Tag; $panel.Dispose() }
+        } finally { Stop-WorkdaySummaryWorker -State $panel.Tag; $panel.Dispose() }
     }
-}
-finally { Remove-WorkdayTestFixture -Fixture $fixture; [Windows.Forms.Application]::ExitThread() }
+} finally { Remove-WorkdayTestFixture -Fixture $fixture; [Windows.Forms.Application]::ExitThread() }

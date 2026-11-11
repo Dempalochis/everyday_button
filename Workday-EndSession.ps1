@@ -15,19 +15,19 @@ function Get-EndSessionProtection {
         return 'Use the separate background-service stop controls.'
     }
     if ($ProcessName -in @('powershell', 'pwsh') -and $Title -in @(
-        'Everyday Button - One-hour timer', 'Everyday Button - Focus timer', 'Everyday Button - Performance dashboard'
-    )) { return $null }
+            'Everyday Button - One-hour timer', 'Everyday Button - Focus timer', 'Everyday Button - Performance dashboard'
+        )) { return $null }
     if ($ProcessName -in @(
-        'WindowsTerminal', 'WindowsTerminalPreview', 'conhost', 'OpenConsole',
-        'powershell', 'pwsh', 'cmd', 'wsl', 'bash', 'mintty'
-    )) { return 'Review terminal jobs and sessions manually.' }
+            'WindowsTerminal', 'WindowsTerminalPreview', 'conhost', 'OpenConsole',
+            'powershell', 'pwsh', 'cmd', 'wsl', 'bash', 'mintty'
+        )) { return 'Review terminal jobs and sessions manually.' }
     if ($ProcessName -in @(
-        'SystemSettings', 'SecHealthUI', 'SecurityHealthSystray', 'OneDrive', 'ApplicationFrameHost',
-        'ShellExperienceHost', 'StartMenuExperienceHost', 'SearchHost', 'SearchApp',
-        'TextInputHost', 'LockApp', 'sihost', 'dwm', 'winlogon', 'csrss',
-        'lsass', 'services', 'smss', 'msiexec', 'setup', 'setup64', 'installer',
-        'update', 'winget', 'TiWorker', 'TrustedInstaller'
-    )) { return 'System, security, sync, or installer window: review manually.' }
+            'SystemSettings', 'SecHealthUI', 'SecurityHealthSystray', 'OneDrive', 'ApplicationFrameHost',
+            'ShellExperienceHost', 'StartMenuExperienceHost', 'SearchHost', 'SearchApp',
+            'TextInputHost', 'LockApp', 'sihost', 'dwm', 'winlogon', 'csrss',
+            'lsass', 'services', 'smss', 'msiexec', 'setup', 'setup64', 'installer',
+            'update', 'winget', 'TiWorker', 'TrustedInstaller'
+        )) { return 'System, security, sync, or installer window: review manually.' }
     return $null
 }
 
@@ -39,11 +39,11 @@ function Get-EndSessionWindows {
         if (-not $process -or $process.SessionId -ne $sessionId) { continue }
         $protection = Get-EndSessionProtection -ProcessName $process.ProcessName -Title $window.Title
         [pscustomobject]@{
-            Handle = $window.Handle
-            ProcessId = $window.ProcessId
+            Handle      = $window.Handle
+            ProcessId   = $window.ProcessId
             Application = $process.ProcessName
-            Title = $window.Title
-            Protection = $protection
+            Title       = $window.Title
+            Protection  = $protection
         }
     }
 }
@@ -106,10 +106,10 @@ function New-EndSessionCloseQueue {
     }
     return [pscustomobject]@{
         Pending = $pending
-        Active = $null
+        Active  = $null
         Results = [Collections.Generic.List[object]]::new()
-        Done = $false
-        Status = 'Ready to send close requests.'
+        Done    = $false
+        Status  = 'Ready to send close requests.'
     }
 }
 
@@ -138,8 +138,7 @@ function Step-EndSessionCloseQueue {
         Request-EndSessionWindowClose -Target $target
         $Queue.Active = $target
         $Queue.Status = "Close requested: $($target.Application). Complete any save prompts in that app."
-    }
-    catch {
+    } catch {
         $Queue.Results.Add([pscustomobject]@{ Target = $target; Status = "ERROR: $($_.Exception.Message)" })
         $Queue.Status = "Could not request closure of $($target.Application). Review it manually."
     }
@@ -191,8 +190,8 @@ function Stop-EndSessionOllama {
     # so keep stopping newly seen verified processes until all have exited or the timeout passes.
     while ($true) {
         $processes = @(Get-EndSessionBackgroundProcesses -Names $names | Sort-Object @{
-            Expression = { if ($_.ProcessName -eq 'ollama app') { 0 } else { 1 } }
-        })
+                Expression = { if ($_.ProcessName -eq 'ollama app') { 0 } else { 1 } }
+            })
         if ($processes.Count -eq 0) { break }
         $seen = $true
         if ($clock.Elapsed.TotalSeconds -ge $TimeoutSeconds) {
@@ -260,11 +259,11 @@ function Get-EndSessionCopilotAppProcesses {
     $root = Join-Path $env:LOCALAPPDATA 'Programs\GitHub Copilot\'
     $sessionId = (Get-Process -Id $PID -ErrorAction Stop).SessionId
     $all = @(Get-CimInstance -ClassName Win32_Process -Filter "Name='github.exe' OR Name='copilot-runtime.exe'" `
-        -OperationTimeoutSec 5 -ErrorAction Stop | Where-Object { $_.SessionId -eq $sessionId })
+            -OperationTimeoutSec 5 -ErrorAction Stop | Where-Object { $_.SessionId -eq $sessionId })
     # 'github' is a generic process name, so only the installed desktop app path is trusted.
     $apps = @($all | Where-Object {
-        $_.Name -eq 'github.exe' -and $_.ExecutablePath -and $_.ExecutablePath.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)
-    })
+            $_.Name -eq 'github.exe' -and $_.ExecutablePath -and $_.ExecutablePath.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)
+        })
     $ids = @($apps | ForEach-Object { [int]$_.ProcessId })
     $runtimes = @($all | Where-Object { $_.Name -eq 'copilot-runtime.exe' -and [int]$_.ParentProcessId -in $ids })
     return @($apps) + @($runtimes)
@@ -321,8 +320,7 @@ function Get-EndSessionProcessOwnerSid {
     if (-not $process) { return $null }
     try {
         $owner = Invoke-CimMethod -InputObject $process -MethodName GetOwnerSid -OperationTimeoutSec 5 -ErrorAction Stop
-    }
-    catch [Microsoft.Management.Infrastructure.CimException] {
+    } catch [Microsoft.Management.Infrastructure.CimException] {
         # Quitting an app can also exit other processes in the original snapshot.
         if ($_.Exception.NativeErrorCode -eq [Microsoft.Management.Infrastructure.NativeErrorCode]::NotFound -and
             -not (Get-CimInstance -ClassName Win32_Process -Filter "ProcessId=$Id" -OperationTimeoutSec 5 -ErrorAction Stop)) {

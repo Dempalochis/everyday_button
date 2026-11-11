@@ -13,9 +13,9 @@ function Read-WorkdayCalendar {
     $meetings = @(Read-OutlookCalendar @arguments)
     if ($WorkingDays -gt 0) {
         $meetings = @($meetings | Where-Object {
-            $meeting = $_
-            @($dates | Where-Object { [datetime]$meeting.Start -lt $_.AddDays(1) -and [datetime]$meeting.End -gt $_ }).Count -gt 0
-        })
+                $meeting = $_
+                @($dates | Where-Object { [datetime]$meeting.Start -lt $_.AddDays(1) -and [datetime]$meeting.End -gt $_ }).Count -gt 0
+            })
     }
     return $meetings
 }
@@ -29,8 +29,6 @@ if ($MyInvocation.InvocationName -ne '.') {
         if ($ResultPath) {
             [IO.File]::WriteAllText("$ResultPath.tmp", $json, [Text.UTF8Encoding]::new($false))
             [IO.File]::Move("$ResultPath.tmp", $ResultPath)
-        }
-        else { $json }
-    }
-    catch { Write-Error $_ -ErrorAction Continue; exit 1 }
+        } else { $json }
+    } catch { Write-Error $_ -ErrorAction Continue; exit 1 }
 }

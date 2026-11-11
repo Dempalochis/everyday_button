@@ -46,13 +46,11 @@ function Read-OutlookCalendar {
                 [pscustomobject]@{
                     Time = $time; Subject = [string]$appointment.Subject
                     Start = ([datetime]$appointment.Start).ToString('o')
-                    End = ([datetime]$appointment.End).ToString('o')
+                    End   = ([datetime]$appointment.End).ToString('o')
                 }
-            }
-            finally { if ($appointment) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($appointment) } }
+            } finally { if ($appointment) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($appointment) } }
         }
-    }
-    finally {
+    } finally {
         foreach ($item in @($selected, $items, $calendar, $session, $application)) {
             if ($null -ne $item) { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($item) }
         }

@@ -50,6 +50,5 @@ try {
         Assert ((Invoke-WorkdayMaintenance -InstallUpdates:$false) -eq 0) 'Explicit network-detection override failed.'
     }
     Write-Host 'Offline, limited, unknown, override, remote Ollama, and maintenance-state tests passed.' -ForegroundColor Green
-}
-finally { Remove-WorkdayTestFixture -Fixture $fixture }
+} finally { Remove-WorkdayTestFixture -Fixture $fixture }
 exit 0

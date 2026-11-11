@@ -45,8 +45,7 @@ function Test-LaunchedToolRunning {
         $mutex = [Threading.Mutex]::OpenExisting((Get-WorkdayMutexName -Mode EndSession))
         $mutex.Dispose()
         return $true
-    }
-    catch [Threading.WaitHandleCannotBeOpenedException] { return $false }
+    } catch [Threading.WaitHandleCannotBeOpenedException] { return $false }
 }
 foreach ($mode in @('Timer', 'Dashboard', 'EndOfDay')) {
     $process = $null
@@ -59,8 +58,7 @@ foreach ($mode in @('Timer', 'Dashboard', 'EndOfDay')) {
         Initialize-WorkdayConfiguration -Path $profilePath
         $arguments = if ($mode -eq 'EndOfDay') {
             "-NoProfile -STA -File `"$PSScriptRoot\..\End-Session.ps1`""
-        }
-        else { "-NoProfile -STA -File `"$toolPath`" -Mode $mode" }
+        } else { "-NoProfile -STA -File `"$toolPath`" -Mode $mode" }
         $arguments += " -ConfigPath `"$profilePath`""
         $process = Start-Process $hostPath -ArgumentList $arguments -WindowStyle Hidden -PassThru `
             -RedirectStandardOutput "$logFolder\stdout.txt" -RedirectStandardError "$logFolder\stderr.txt"
@@ -99,8 +97,7 @@ foreach ($mode in @('Timer', 'Dashboard', 'EndOfDay')) {
         }
         if (Test-LaunchedToolRunning -Name $mode) { throw "$mode left its single-instance marker behind." }
         Write-Host "$mode standalone launch, duplicate prevention, and shutdown passed."
-    }
-    finally {
+    } finally {
         foreach ($child in @($duplicate, $process)) {
             if ($null -eq $child) { continue }
             if (-not $child.HasExited) { Stop-Process -Id $child.Id }

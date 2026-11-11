@@ -4,11 +4,11 @@ function Get-NextDayGridTasks {
     foreach ($row in $Grid.Rows) {
         [pscustomobject]@{
             Project = ([string]$row.Cells['Project'].Value).Trim()
-            Text = ([string]$row.Cells['Task'].Value).Trim()
-            Status = [string]$row.Cells['Status'].Value
+            Text    = ([string]$row.Cells['Task'].Value).Trim()
+            Status  = [string]$row.Cells['Status'].Value
             Planned = ([string]$row.Cells['Planned'].Value).Trim()
             Meeting = ([string]$row.Cells['Meeting'].Value).Trim()
-            Indent = if ($row.Tag) { $row.Tag.Indent } else { '' }
+            Indent  = if ($row.Tag) { $row.Tag.Indent } else { '' }
         }
     }
 }
@@ -41,13 +41,11 @@ function Update-NextDayMeetings {
         if (-not $State.MeetingLines.Count) { $State.MeetingLines = @('No meetings found in the default classic Outlook calendar for these 10 weekdays.') }
         $State.CalendarStatus.Text = 'Calendar loaded. Select a meeting to create a task or link a selected task; nothing is added automatically.'
         $State.CalendarFailed = $false
-    }
-    catch {
+    } catch {
         $State.MeetingLines = @("Calendar unavailable: $($_.Exception.Message)")
         $State.CalendarStatus.Text = $State.MeetingLines[0] + ' Retry, or explicitly save without the meeting list.'
         $State.CalendarFailed = $true
-    }
-    finally {
+    } finally {
         $State.Read = $null
         $State.Content = $null
         $State.Save.Enabled = $false
@@ -72,8 +70,7 @@ function Start-NextDayMeetings {
         }
         $State.Read = Start-CalendarRead -Date $State.Plan.Date -WorkingDays 10
         $State.CalendarStatus.Text = 'Reading the next 10 weekdays in the background. You can review and add tasks while waiting.'
-    }
-    catch {
+    } catch {
         $State.CalendarFailed = $true
         $State.MeetingLines = @("Calendar unavailable: $($_.Exception.Message)")
         $State.CalendarStatus.Text = $State.MeetingLines[0]
@@ -103,7 +100,7 @@ function New-NextWorkdayForm {
     $grid.RowHeadersVisible = $false; $grid.SelectionMode = 'FullRowSelect'; $grid.MultiSelect = $false
     foreach ($name in @('Project', 'Task', 'Status', 'Planned', 'Meeting', 'Origin')) {
         $column = if ($name -eq 'Status') { New-Object Windows.Forms.DataGridViewComboBoxColumn }
-            else { New-Object Windows.Forms.DataGridViewTextBoxColumn }
+        else { New-Object Windows.Forms.DataGridViewTextBoxColumn }
         $column.Name = $name; $column.HeaderText = $name
         if ($name -eq 'Status') { $column.Items.AddRange(@('Open', 'Completed', 'Deferred', 'Removed')) }
         $column.Width = switch ($name) { Task { 310 } Meeting { 240 } Origin { 240 } default { 125 } }
@@ -115,8 +112,8 @@ function New-NextWorkdayForm {
     $intro = New-Object Windows.Forms.Label
     $intro.Dock = 'Top'; $intro.Height = 85
     $intro.Text = "All open tasks carry forward by default. Edit descriptions/projects; choose Completed or Removed explicitly. Deferred tasks need a future Work date and stay in the backlog. Source files are never modified.`r`n" +
-        $(if ($Plan.Recovery) { 'ONE-TIME RECOVERY: older candidates may have changed wording or been completed elsewhere. Review their Origin carefully; only exact project/description matches can be deduplicated automatically.' }
-          else { 'The consolidated backlog is taken from the latest saved day and merged with any existing next-day tasks.' })
+    $(if ($Plan.Recovery) { 'ONE-TIME RECOVERY: older candidates may have changed wording or been completed elsewhere. Review their Origin carefully; only exact project/description matches can be deduplicated automatically.' }
+        else { 'The consolidated backlog is taken from the latest saved day and merged with any existing next-day tasks.' })
     $new = New-Object Windows.Forms.FlowLayoutPanel
     $new.Dock = 'Bottom'; $new.Height = 100
     $prompt = New-Object Windows.Forms.Label
@@ -189,67 +186,65 @@ function New-NextWorkdayForm {
     $description.Add_TextChanged({ $state.Content = $null; $state.Save.Enabled = $false }.GetNewClosure())
     $date.Add_ValueChanged({ $state.Content = $null; $state.Save.Enabled = $false }.GetNewClosure())
     $add.Add_Click({
-        if ([string]::IsNullOrWhiteSpace($state.NewDescription.Text)) {
-            [void][Windows.Forms.MessageBox]::Show($state.Form, 'Enter a task description first.', 'Task required')
-            return
-        }
-        Add-NextDayTaskRow -Grid $state.Grid -Task ([pscustomobject]@{
-            Project = $state.NewProject.Text.Trim(); Text = $state.NewDescription.Text.Trim(); Status = 'Open'
-            Planned = $state.NewDate.Value.ToString('yyyy-MM-dd'); Meeting = ''; Origin = 'New task'; Indent = ''
-        })
-        $state.NewDescription.Clear()
-    }.GetNewClosure())
+            if ([string]::IsNullOrWhiteSpace($state.NewDescription.Text)) {
+                [void][Windows.Forms.MessageBox]::Show($state.Form, 'Enter a task description first.', 'Task required')
+                return
+            }
+            Add-NextDayTaskRow -Grid $state.Grid -Task ([pscustomobject]@{
+                    Project = $state.NewProject.Text.Trim(); Text = $state.NewDescription.Text.Trim(); Status = 'Open'
+                    Planned = $state.NewDate.Value.ToString('yyyy-MM-dd'); Meeting = ''; Origin = 'New task'; Indent = ''
+                })
+            $state.NewDescription.Clear()
+        }.GetNewClosure())
     $create.Add_Click({
-        if (-not $state.Meetings.CurrentRow) { return }
-        Add-NextDayTaskRow -Grid $state.Grid -Task ([pscustomobject]@{
-            Project = $state.NewProject.Text.Trim(); Text = 'Prepare for meeting'; Status = 'Open'
-            Planned = $state.Plan.Date.ToString('yyyy-MM-dd'); Meeting = $state.Meetings.CurrentRow.Tag
-            Origin = 'Meeting task - edit description and work date'; Indent = ''
-        })
-        $state.Tabs.SelectedIndex = 0
-        $state.Grid.CurrentCell = $state.Grid.Rows[$state.Grid.Rows.Count - 1].Cells['Task']
-    }.GetNewClosure())
+            if (-not $state.Meetings.CurrentRow) { return }
+            Add-NextDayTaskRow -Grid $state.Grid -Task ([pscustomobject]@{
+                    Project = $state.NewProject.Text.Trim(); Text = 'Prepare for meeting'; Status = 'Open'
+                    Planned = $state.Plan.Date.ToString('yyyy-MM-dd'); Meeting = $state.Meetings.CurrentRow.Tag
+                    Origin = 'Meeting task - edit description and work date'; Indent = ''
+                })
+            $state.Tabs.SelectedIndex = 0
+            $state.Grid.CurrentCell = $state.Grid.Rows[$state.Grid.Rows.Count - 1].Cells['Task']
+        }.GetNewClosure())
     $link.Add_Click({
-        if (-not $state.Meetings.CurrentRow -or -not $state.Grid.CurrentRow) {
-            [void][Windows.Forms.MessageBox]::Show($state.Form, 'Select an existing task on tab 1 and a meeting on tab 2 first.', 'Select task and meeting')
-            return
-        }
-        $state.Grid.CurrentRow.Cells['Meeting'].Value = $state.Meetings.CurrentRow.Tag
-        $state.Tabs.SelectedIndex = 0
-    }.GetNewClosure())
+            if (-not $state.Meetings.CurrentRow -or -not $state.Grid.CurrentRow) {
+                [void][Windows.Forms.MessageBox]::Show($state.Form, 'Select an existing task on tab 1 and a meeting on tab 2 first.', 'Select task and meeting')
+                return
+            }
+            $state.Grid.CurrentRow.Cells['Meeting'].Value = $state.Meetings.CurrentRow.Tag
+            $state.Tabs.SelectedIndex = 0
+        }.GetNewClosure())
     $reload.Add_Click({ Start-NextDayMeetings -State $state }.GetNewClosure())
     $build.Add_Click({
-        try {
-            if ($state.Read) { throw 'Wait for calendar collection to finish before previewing.' }
-            if (-not $state.Reviewed.Checked) { throw 'Confirm that you reviewed the backlog and new tasks first.' }
-            if (-not [string]::IsNullOrWhiteSpace($state.NewDescription.Text)) { throw 'Click Add task for your new task, or clear its description before previewing.' }
-            $tasks = @(Get-NextDayGridTasks -Grid $state.Grid)
-            $state.Content = ConvertTo-NextWorkdayDocument -Plan $state.Plan -Tasks $tasks -MeetingLines $state.MeetingLines
-            $state.Preview.Text = $state.Content
-            $state.Tabs.SelectedIndex = 2
-            $state.Save.Enabled = $true
-        }
-        catch { [void][Windows.Forms.MessageBox]::Show($state.Form, $_.Exception.Message, 'Cannot preview', 'OK', 'Warning') }
-    }.GetNewClosure())
+            try {
+                if ($state.Read) { throw 'Wait for calendar collection to finish before previewing.' }
+                if (-not $state.Reviewed.Checked) { throw 'Confirm that you reviewed the backlog and new tasks first.' }
+                if (-not [string]::IsNullOrWhiteSpace($state.NewDescription.Text)) { throw 'Click Add task for your new task, or clear its description before previewing.' }
+                $tasks = @(Get-NextDayGridTasks -Grid $state.Grid)
+                $state.Content = ConvertTo-NextWorkdayDocument -Plan $state.Plan -Tasks $tasks -MeetingLines $state.MeetingLines
+                $state.Preview.Text = $state.Content
+                $state.Tabs.SelectedIndex = 2
+                $state.Save.Enabled = $true
+            } catch { [void][Windows.Forms.MessageBox]::Show($state.Form, $_.Exception.Message, 'Cannot preview', 'OK', 'Warning') }
+        }.GetNewClosure())
     $save.Add_Click({
-        try {
-            if (-not $state.Content) { throw 'Generate and review the preview again before saving.' }
-            $warning = if ($state.CalendarFailed) { 'Calendar data is unavailable. Save WITHOUT a verified meeting list?' }
+            try {
+                if (-not $state.Content) { throw 'Generate and review the preview again before saving.' }
+                $warning = if ($state.CalendarFailed) { 'Calendar data is unavailable. Save WITHOUT a verified meeting list?' }
                 else { "Save the reviewed plan for $($state.Plan.Date.ToString('yyyy-MM-dd'))?" }
-            if ([Windows.Forms.MessageBox]::Show($state.Form, $warning, 'Confirm next-day plan', 'YesNo', 'Question', 'Button2') -ne 'Yes') { return }
-            $state.SavedPath = Save-NextWorkdayPlan -Plan $state.Plan -Content $state.Content
-            $state.Form.DialogResult = 'OK'
-            $state.Form.Close()
-        }
-        catch { [void][Windows.Forms.MessageBox]::Show($state.Form, $_.Exception.Message, 'Plan not saved', 'OK', 'Warning') }
-    }.GetNewClosure())
+                if ([Windows.Forms.MessageBox]::Show($state.Form, $warning, 'Confirm next-day plan', 'YesNo', 'Question', 'Button2') -ne 'Yes') { return }
+                $state.SavedPath = Save-NextWorkdayPlan -Plan $state.Plan -Content $state.Content
+                $state.Form.DialogResult = 'OK'
+                $state.Form.Close()
+            } catch { [void][Windows.Forms.MessageBox]::Show($state.Form, $_.Exception.Message, 'Plan not saved', 'OK', 'Warning') }
+        }.GetNewClosure())
     $state.Pulse.Interval = 250
     $state.Pulse.Add_Tick({ Update-NextDayMeetings -State $state }.GetNewClosure())
     $form.Add_Shown({ Start-NextDayMeetings -State $state; $state.Pulse.Start() }.GetNewClosure())
     $form.Add_FormClosed({
-        $state.Pulse.Stop(); $state.Pulse.Dispose()
-        Stop-CalendarRead -Read $state.Read
-        $state.Read = $null
-    }.GetNewClosure())
+            $state.Pulse.Stop(); $state.Pulse.Dispose()
+            Stop-CalendarRead -Read $state.Read
+            $state.Read = $null
+        }.GetNewClosure())
     return $form
 }

@@ -71,8 +71,7 @@ try {
     Assert ($forms[1].WindowState -eq 'Normal') 'A window on the keep-visible list was minimized.'
     Assert (([EverydayButton.Desktop]::MinimizeWindows([int[]]@($PID), @(), [int[]]@($PID))) -eq 0) 'A keep-visible process was minimized.'
     $null = [EverydayButton.Desktop]::GetConsoleWindows()
-}
-finally {
+} finally {
     foreach ($form in $forms) { $form.Close(); $form.Dispose() }
     [void][LayoutTestDpi]::SetThreadDpiAwarenessContext($previousDpi)
 }
