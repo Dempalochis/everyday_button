@@ -1,0 +1,41 @@
+# Runtime data belongs in LOCALAPPDATA, not version control.
+*.log
+*.transcript.txt
+*.steps.csv
+TestResults*.xml
+maintenance-state.json
+focus-sessions.csv
+*.tmp
+*.local.psd1
+
+# PowerShell / Pester output
+testResults.xml
+coverage.xml
+*.coverage
+
+# C# (Add-Type) build output, if compiled separately
+bin/
+obj/
+*.dll
+*.pdb
+
+# Editors / IDEs
+.idea/
+.vscode/
+*.suo
+*.user
+
+# OS / archive junk
+__MACOSX/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets / local env
+.env
+.env.*
+
+# Claude Code local files
+.claude/worktrees/
+.claude/settings.local.json
+CLAUDE.local.md
