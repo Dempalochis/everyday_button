@@ -12,8 +12,7 @@ function Test-WorkdayToolRunning {
         $mutex = [Threading.Mutex]::OpenExisting((Get-WorkdayMutexName -Mode $Mode))
         $mutex.Dispose()
         return $true
-    }
-    catch [Threading.WaitHandleCannotBeOpenedException] { return $false }
+    } catch [Threading.WaitHandleCannotBeOpenedException] { return $false }
 }
 
 function Start-WorkdayTool {
@@ -28,8 +27,7 @@ function Start-WorkdayTool {
     if ($Mode -eq 'Updates') {
         $arguments += "`"$PSScriptRoot\Workday-Maintenance.ps1`""
         $style = 'Minimized'
-    }
-    else {
+    } else {
         $arguments += "`"$PSScriptRoot\Workday-Tools.ps1`" -Mode $Mode"
     }
     $arguments += " -ConfigPath `"$((Get-WorkdayConfiguration).Runtime.ConfigPath)`""
@@ -80,8 +78,7 @@ function Get-PendingWindowsUpdates {
         foreach ($update in $result.Updates) {
             [pscustomobject]@{ Title = $update.Title }
         }
-    }
-    finally {
+    } finally {
         foreach ($item in @($result, $searcher, $session)) {
             if ($null -ne $item -and [Runtime.InteropServices.Marshal]::IsComObject($item)) {
                 [void][Runtime.InteropServices.Marshal]::ReleaseComObject($item)
@@ -105,8 +102,7 @@ function Get-WorkdayConnectivityFlags {
         $type = [type]::GetTypeFromCLSID([guid]'DCB00C01-570F-4A9B-8D69-199FDBA5723B')
         $manager = [Activator]::CreateInstance($type)
         return [int]$manager.GetConnectivity()
-    }
-    finally {
+    } finally {
         if ($manager -and [Runtime.InteropServices.Marshal]::IsComObject($manager)) {
             [void][Runtime.InteropServices.Marshal]::ReleaseComObject($manager)
         }
@@ -119,11 +115,10 @@ function Get-WorkdayNetworkState {
         if (($flags -band 0x440) -ne 0) { return [pscustomobject]@{ State = 'Online'; Message = 'Windows reports Internet access.' } }
         $state = if ($flags -eq 0) { 'Offline' } else { 'Limited' }
         return [pscustomobject]@{
-            State = $state
+            State   = $state
             Message = "$state connectivity: Windows does not report Internet access; rerun maintenance when online."
         }
-    }
-    catch {
+    } catch {
         return [pscustomobject]@{ State = 'Unknown'; Message = "Connectivity could not be determined: $($_.Exception.Message). Normal command errors remain visible." }
     }
 }
@@ -189,8 +184,7 @@ function Invoke-WorkdayMaintenance {
         }
         if (@($run.Results | Where-Object Status -EQ 'Failed').Count) { return 1 }
         return 0
-    }
-    finally { if ($run) { Complete-WorkdayRun -Run $run }; $mutex.Dispose() }
+    } finally { if ($run) { Complete-WorkdayRun -Run $run }; $mutex.Dispose() }
 }
 
 function Get-WorkdayHealth {
@@ -202,27 +196,24 @@ function Get-WorkdayHealth {
         $free = [math]::Round($drive.AvailableFreeSpace / 1GB, 1)
         $messages.Add("System disk: $free GiB free")
         if ($free -lt $config.Health.MinimumFreeGB) { $warning = $true; $messages.Add('LOW DISK SPACE') }
-    }
-    catch { $warning = $true; $messages.Add("Disk unavailable: $($_.Exception.Message)") }
+    } catch { $warning = $true; $messages.Add("Disk unavailable: $($_.Exception.Message)") }
     try {
         $os = Get-CimInstance Win32_OperatingSystem -OperationTimeoutSec 5 -ErrorAction Stop
         $days = [math]::Round(((Get-Date) - $os.LastBootUpTime).TotalDays, 1)
         $messages.Add("Uptime: $days days")
         if ($days -ge $config.Health.UptimeWarningDays) { $warning = $true }
-    }
-    catch { $warning = $true; $messages.Add("Uptime unavailable: $($_.Exception.Message)") }
+    } catch { $warning = $true; $messages.Add("Uptime unavailable: $($_.Exception.Message)") }
     try {
         $pending = $false
         foreach ($key in @(
-            'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired',
-            'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
-        )) { if (Test-Path -LiteralPath $key -ErrorAction Stop) { $pending = $true } }
+                'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired',
+                'Registry::HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending'
+            )) { if (Test-Path -LiteralPath $key -ErrorAction Stop) { $pending = $true } }
         $session = Get-ItemProperty -LiteralPath 'Registry::HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\Session Manager' -ErrorAction Stop
         if ($session.PendingFileRenameOperations) { $pending = $true }
         if ($pending) { $warning = $true; $messages.Add('Reboot: pending') }
         else { $messages.Add('Reboot: no standard pending flags detected') }
-    }
-    catch { $warning = $true; $messages.Add("Reboot state unknown: $($_.Exception.Message)") }
+    } catch { $warning = $true; $messages.Add("Reboot state unknown: $($_.Exception.Message)") }
     $status = if ($warning) { 'Warning' } else { 'Ready' }
     return (New-WorkdayActionResult -Status $status -Message ($messages -join ' | '))
 }

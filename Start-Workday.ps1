@@ -103,8 +103,7 @@ function Test-OllamaReady {
     try {
         $response = Invoke-RestMethod -Uri $Endpoint -TimeoutSec 2 -ErrorAction Stop
         return [bool]$response.version
-    }
-    catch {
+    } catch {
         # Connection failures are expected while the server is starting.
         Write-Verbose "Ollama is not ready: $($_.Exception.Message)"
         return $false
@@ -140,8 +139,7 @@ function Start-WorkdayOllama {
     if (-not $existing) {
         if (Test-Path -LiteralPath $app) {
             Start-Process -FilePath $app | Out-Null
-        }
-        else {
+        } else {
             Start-Process -FilePath $ollama.Source -ArgumentList 'serve' | Out-Null
         }
     }
@@ -194,13 +192,14 @@ function Invoke-Workday {
             @{ Key = 'Dashboard'; Name = 'Open performance dashboard'; Action = { Start-WorkdayTool -Mode Dashboard } }
             @{ Key = 'Outlook'; Name = 'Open Outlook'; Action = { Start-WorkdayOutlook } }
             @{ Key = 'Meetings'; Name = 'Start background calendar read'; Action = {
-                $settings = Get-WorkdayConfiguration
-                if (-not $settings.Steps.Tasks -or -not $settings.Planning.IncludeMeetings) {
-                    return (New-WorkdayActionResult -Status Skipped -Message 'Calendar integration or task files are disabled.')
-                }
-                $script:CalendarRead = Start-CalendarRead -Date $script:WorkdayDate
-                New-WorkdayActionResult -Message 'Reading the classic Outlook calendar while other apps start.'
-            } }
+                    $settings = Get-WorkdayConfiguration
+                    if (-not $settings.Steps.Tasks -or -not $settings.Planning.IncludeMeetings) {
+                        return (New-WorkdayActionResult -Status Skipped -Message 'Calendar integration or task files are disabled.')
+                    }
+                    $script:CalendarRead = Start-CalendarRead -Date $script:WorkdayDate
+                    New-WorkdayActionResult -Message 'Reading the classic Outlook calendar while other apps start.'
+                } 
+            }
             @{ Key = 'Firefox'; Name = 'Open Spotify in Firefox'; Action = { Start-WorkdayFirefox } }
             @{ Key = 'Tasks'; Name = 'Prepare daily tasks'; Action = { $script:TaskFile = New-DailyTaskFile -Date $script:WorkdayDate } }
             @{ Key = 'PlanningFolder'; Name = 'Open planning folder'; Action = { Open-PlanningFolder -Date $script:WorkdayDate } }
@@ -213,14 +212,16 @@ function Invoke-Workday {
             @{ Key = 'CopilotApp'; Name = 'Open Copilot desktop app'; Action = { Open-WorkdayCopilotApp } }
             @{ Key = 'Maintenance'; Name = 'Launch background maintenance'; Action = { Start-WorkdayTool -Mode Updates } }
             @{ Key = 'Meetings'; Name = 'Refresh meeting header'; Action = {
-                if (-not $script:TaskFile) { return (New-WorkdayActionResult -Status Skipped -Message 'No task file was prepared.') }
-                Update-DailyMeetings -Path $script:TaskFile -Date $script:WorkdayDate -Read $script:CalendarRead
-                $script:CalendarRead = $null
-            } }
+                    if (-not $script:TaskFile) { return (New-WorkdayActionResult -Status Skipped -Message 'No task file was prepared.') }
+                    Update-DailyMeetings -Path $script:TaskFile -Date $script:WorkdayDate -Read $script:CalendarRead
+                    $script:CalendarRead = $null
+                } 
+            }
             @{ Key = 'Tasks'; Name = 'Open daily tasks'; Action = {
-                if (-not $script:TaskFile) { throw 'The task file could not be prepared.' }
-                Open-DailyTaskFile -Path $script:TaskFile
-            } }
+                    if (-not $script:TaskFile) { throw 'The task file could not be prepared.' }
+                    Open-DailyTaskFile -Path $script:TaskFile
+                } 
+            }
         )
         foreach ($step in $steps) {
             $null = Invoke-WorkdayStep -Run $run -Name $step.Name -Enabled $config.Steps[$step.Key] -Action $step.Action
@@ -228,10 +229,10 @@ function Invoke-Workday {
         foreach ($slot in $config.Layout.Slots) {
             $action = {
                 $title = if ($slot.App -eq 'CopilotApp') { 'Copilot' }
-                    elseif ($slot.App -eq 'Tasks') {
-                        if (-not $script:TaskFile) { throw 'No daily task file is available for layout.' }
-                        [IO.Path]::GetFileName($script:TaskFile)
-                    } else { $null }
+                elseif ($slot.App -eq 'Tasks') {
+                    if (-not $script:TaskFile) { throw 'No daily task file is available for layout.' }
+                    [IO.Path]::GetFileName($script:TaskFile)
+                } else { $null }
                 Set-WorkdayWindow -ProcessNames $slot.ProcessNames -TitleContains $title -Area $script:WorkdayArea `
                     -Column $slot.Column -Columns $slot.Columns -Row $slot.Row -Rows $slot.Rows
             }
@@ -244,8 +245,7 @@ function Invoke-Workday {
         Write-Host "`nToday's trick: $(Get-DailyTip)"
         if (@($run.Results | Where-Object Status -EQ 'Failed').Count) { return 1 }
         return 0
-    }
-    finally {
+    } finally {
         Stop-CalendarRead -Read $script:CalendarRead
         Complete-WorkdayRun -Run $run
     }
@@ -281,8 +281,7 @@ function Watch-WorkdayMaintenance {
             }
             Start-Sleep -Milliseconds 500
         }
-    }
-    finally { if ($spinner) { $spinner.Dispose() } }
+    } finally { if ($spinner) { $spinner.Dispose() } }
     if ($stoppedWatching) {
         Write-Host 'Stopped watching. Maintenance results will be in its own transcript and timing CSV.'
         return 0
@@ -334,7 +333,6 @@ if ($MyInvocation.InvocationName -ne '.') {
         if ((Watch-WorkdayMaintenance) -ne 0) { $exitCode = 1 }
         if ($exitCode -eq 0) { Wait-WorkdayWelcome }
         exit $exitCode
-    }
-    catch { Write-Error $_ -ErrorAction Continue; exit 1 }
+    } catch { Write-Error $_ -ErrorAction Continue; exit 1 }
     finally { $mutex.Dispose() }
 }

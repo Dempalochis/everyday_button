@@ -23,7 +23,7 @@ function Get-GpuLoads {
     $index = 0
     foreach ($adapter in ($adapters.Keys | Sort-Object)) {
         [pscustomobject]@{
-            Name = "GPU $index"
+            Name    = "GPU $index"
             Adapter = $adapter
             Percent = [math]::Round($adapters[$adapter], 1)
         }
@@ -33,11 +33,11 @@ function Get-GpuLoads {
 
 function Get-SystemSnapshot {
     $queries = [ordered]@{
-        CPU = @{ ClassName = 'Win32_PerfFormattedData_PerfOS_Processor'; Filter = "Name='_Total'" }
-        RAM = @{ ClassName = 'Win32_OperatingSystem' }
-        GPU = @{ ClassName = 'Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine' }
-        Disk = @{ ClassName = 'Win32_PerfFormattedData_PerfDisk_PhysicalDisk'; Filter = "Name='_Total'" }
-        Storage = @{ ClassName = 'Win32_LogicalDisk'; Filter = 'DriveType=3' }
+        CPU       = @{ ClassName = 'Win32_PerfFormattedData_PerfOS_Processor'; Filter = "Name='_Total'" }
+        RAM       = @{ ClassName = 'Win32_OperatingSystem' }
+        GPU       = @{ ClassName = 'Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine' }
+        Disk      = @{ ClassName = 'Win32_PerfFormattedData_PerfDisk_PhysicalDisk'; Filter = "Name='_Total'" }
+        Storage   = @{ ClassName = 'Win32_LogicalDisk'; Filter = 'DriveType=3' }
         Processes = @{ ClassName = 'Win32_PerfFormattedData_PerfProc_Process' }
     }
     $data = @{}
@@ -47,8 +47,7 @@ function Get-SystemSnapshot {
             $parameters = $queries[$name]
             $data[$name] = @(Read-PerformanceData @parameters)
             if ($data[$name].Count -eq 0) { $errors.Add("${name}: No data exposed by Windows or the driver.") }
-        }
-        catch {
+        } catch {
             $data[$name] = @()
             $errors.Add("${name}: $($_.Exception.Message)")
         }
@@ -65,7 +64,7 @@ function Get-SystemSnapshot {
         $used = $total - [double]$data.RAM[0].FreePhysicalMemory
         if ($total -gt 0) {
             $ram = [pscustomobject]@{
-                UsedGB = [math]::Round($used / 1MB, 1)
+                UsedGB  = [math]::Round($used / 1MB, 1)
                 TotalGB = [math]::Round($total / 1MB, 1)
                 Percent = [math]::Round(100 * $used / $total, 1)
             }
@@ -74,8 +73,8 @@ function Get-SystemSnapshot {
     if ($data.Disk.Count) {
         $disk = [pscustomobject]@{
             ActivePercent = [math]::Round([math]::Max(0, [math]::Min(100, 100 - [double]$data.Disk[0].PercentIdleTime)), 1)
-            ReadMBps = [math]::Round([double]$data.Disk[0].DiskReadBytesPersec / 1MB, 1)
-            WriteMBps = [math]::Round([double]$data.Disk[0].DiskWriteBytesPersec / 1MB, 1)
+            ReadMBps      = [math]::Round([double]$data.Disk[0].DiskReadBytesPersec / 1MB, 1)
+            WriteMBps     = [math]::Round([double]$data.Disk[0].DiskWriteBytesPersec / 1MB, 1)
         }
     }
     $gpus = @(Get-GpuLoads -Samples $data.GPU)
@@ -86,9 +85,9 @@ function Get-SystemSnapshot {
         foreach ($drive in $data.Storage) {
             if ([double]$drive.Size -le 0) { continue }
             [pscustomobject]@{
-                Name = $drive.DeviceID
-                FreeGB = [math]::Round([double]$drive.FreeSpace / 1GB, 1)
-                TotalGB = [math]::Round([double]$drive.Size / 1GB, 1)
+                Name        = $drive.DeviceID
+                FreeGB      = [math]::Round([double]$drive.FreeSpace / 1GB, 1)
+                TotalGB     = [math]::Round([double]$drive.Size / 1GB, 1)
                 UsedPercent = [math]::Round(100 * (1 - [double]$drive.FreeSpace / [double]$drive.Size), 1)
             }
         }
@@ -97,21 +96,21 @@ function Get-SystemSnapshot {
         foreach ($process in $data.Processes) {
             if ([int]$process.IDProcess -le 0 -or $process.Name -eq '_Total') { continue }
             [pscustomobject]@{
-                Name = $process.Name -replace '#\d+$', ''
-                Id = [int]$process.IDProcess
+                Name       = $process.Name -replace '#\d+$', ''
+                Id         = [int]$process.IDProcess
                 CpuPercent = [math]::Round([math]::Min(100, [double]$process.PercentProcessorTime / [Environment]::ProcessorCount), 1)
-                PrivateMB = [math]::Round([double]$process.WorkingSetPrivate / 1MB, 1)
+                PrivateMB  = [math]::Round([double]$process.WorkingSetPrivate / 1MB, 1)
             }
         }
     )
     return [pscustomobject]@{
         Timestamp = Get-Date
-        Cpu = $cpu
-        Ram = $ram
-        Gpus = $gpus
-        Disk = $disk
-        Drives = $drives
+        Cpu       = $cpu
+        Ram       = $ram
+        Gpus      = $gpus
+        Disk      = $disk
+        Drives    = $drives
         Processes = @($processes | Sort-Object CpuPercent -Descending)
-        Errors = $errors.ToArray()
+        Errors    = $errors.ToArray()
     }
 }

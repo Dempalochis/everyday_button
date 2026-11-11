@@ -26,7 +26,7 @@ Achievement: finished the prototype review.
 Tomorrow's first task: draft the demo test report.
 "@
 $files = @{
-    $yesterdayPath = $taskText
+    $yesterdayPath                         = $taskText
     (Join-Path $root 'focus-sessions.csv') = @"
 "SessionId","Profile","TaskFile","Started","Completed","Minutes"
 "synthetic-1","synthetic-demo","$yesterdayPath","$($yesterday.ToString('yyyy-MM-dd'))T10:00:00","$($yesterday.ToString('yyyy-MM-dd'))T11:00:00","60"
@@ -36,12 +36,15 @@ $files = @{
 foreach ($day in @($yesterday, $Today.Date)) {
     $sources = @(
         @{ Kind = 'Calendar'; Title = "SYNTHETIC calendar $($day.ToString('yyyy-MM-dd'))"; Default = $true
-            Text = '09:00-09:30 Project Atlas stand-up; 14:00-14:45 Design review. These are fictional meetings.' }
+            Text = '09:00-09:30 Project Atlas stand-up; 14:00-14:45 Design review. These are fictional meetings.' 
+        }
         @{ Kind = 'Tasks'; Title = 'SYNTHETIC saved tasks / focus'; Default = $true; Text = $taskText }
         @{ Kind = 'Email'; Title = 'SYNTHETIC Atlas procurement estimate'; Default = $false
-            Text = 'Fictional email from Alex Example: Please send the draft test report before Thursday. The procurement estimate is still pending; no order has been approved.' }
+            Text = 'Fictional email from Alex Example: Please send the draft test report before Thursday. The procurement estimate is still pending; no order has been approved.' 
+        }
         @{ Kind = 'Email'; Title = 'SYNTHETIC design review follow-up'; Default = $false
-            Text = 'Fictional email from Sam Example: Prototype review completed. Please confirm the two remaining accessibility checks; completion is not yet verified.' }
+            Text = 'Fictional email from Sam Example: Prototype review completed. Please confirm the two remaining accessibility checks; completion is not yet verified.' 
+        }
     )
     $files[(Join-Path $synthetic "$($day.ToString('yyyyMMdd')).json")] = ConvertTo-Json -InputObject $sources -Depth 6
 }

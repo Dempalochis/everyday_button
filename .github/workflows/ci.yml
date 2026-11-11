@@ -32,6 +32,21 @@ jobs:
             throw "PSScriptAnalyzer found $($errors.Count) error(s)."
           }
 
+      - name: Format check (PSScriptAnalyzerFormatting.psd1)
+        shell: pwsh
+        run: |
+          $settings = (Resolve-Path .\PSScriptAnalyzerFormatting.psd1).Path
+          $unformatted = foreach ($file in git ls-files '*.ps1' '*.psm1') {
+            # Compare with LF line endings so the check does not depend on the checkout's core.autocrlf.
+            $source = [IO.File]::ReadAllText((Resolve-Path $file)) -replace "`r`n", "`n"
+            $formatted = (Invoke-Formatter -ScriptDefinition $source -Settings $settings) -replace "`r`n", "`n"
+            if ($formatted -cne $source) { $file }
+          }
+          if ($unformatted) {
+            $unformatted | ForEach-Object { "Not formatted: $_" }
+            throw "$(@($unformatted).Count) file(s) need Invoke-Formatter -Settings .\PSScriptAnalyzerFormatting.psd1."
+          }
+
       # The project targets Windows PowerShell 5.1 with its inbox Pester 3.4;
       # each suite runs in its own powershell.exe -STA process (tests\Workday.Tests.ps1).
       - name: Tests (Pester 3.4, Windows PowerShell)

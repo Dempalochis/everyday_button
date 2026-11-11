@@ -19,7 +19,7 @@ function Get-AppWindow {
 
     Initialize-DesktopInterop
     $ids = @(Get-Process -Name $ProcessNames -ErrorAction SilentlyContinue |
-        Select-Object -ExpandProperty Id)
+            Select-Object -ExpandProperty Id)
     foreach ($window in [EverydayButton.Desktop]::GetWindows()) {
         if ($window.ProcessId -notin $ids) { continue }
         if ($TitleContains -and $window.Title.IndexOf($TitleContains, [StringComparison]::OrdinalIgnoreCase) -lt 0) {
@@ -78,8 +78,7 @@ function Start-WorkdayPyCharm {
             Start-Sleep -Milliseconds 250
         } while ($true)
         throw "No PyCharm window appeared within $TimeoutSeconds seconds after launching $pycharm. Check its startup logs and Apps.PyCharmPaths."
-    }
-    finally { $process.Dispose() }
+    } finally { $process.Dispose() }
 }
 
 function Start-WorkdayFirefox {
@@ -99,14 +98,12 @@ function Test-PlanningFolderOpen {
                 if ($path -and $path.TrimEnd('\') -ieq $Folder.TrimEnd('\')) {
                     return $true
                 }
-            }
-            catch {
+            } catch {
                 Write-Verbose "Could not inspect a changing Explorer window: $($_.Exception.Message)"
             }
         }
         return $false
-    }
-    finally {
+    } finally {
         [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell)
     }
 }
@@ -152,9 +149,9 @@ function Get-ColumnBounds {
     $top = $Area.Top + [int][math]::Floor($height * $Row / $Rows)
     $bottom = $Area.Top + [int][math]::Floor($height * ($Row + 1) / $Rows)
     return [pscustomobject]@{
-        X = $left
-        Y = $top
-        Width = $right - $left
+        X      = $left
+        Y      = $top
+        Width  = $right - $left
         Height = $bottom - $top
     }
 }
@@ -183,8 +180,7 @@ function Set-WorkdayWindow {
                 [EverydayButton.Desktop]::PlaceWindow(
                     $window.Handle, $bounds.X, $bounds.Y, $bounds.Width, $bounds.Height)
                 return
-            }
-            catch {
+            } catch {
                 $inner = $_.Exception
                 while ($inner.InnerException) { $inner = $inner.InnerException }
                 # Starting apps may restore their saved geometry after the first placement.

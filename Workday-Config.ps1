@@ -1,17 +1,17 @@
 function Test-WorkdayConfigurationKeys {
     param([hashtable]$Configuration)
     $sections = @{
-        Planning = @('OneDriveVariable', 'RelativeRoot', 'Template', 'CarryOver', 'IncludeMeetings', 'IncludeMeetingSubjects', 'CalendarTimeoutSeconds')
-        Apps = @('PlaylistUrl', 'PyCharmPaths', 'DockerTimeoutSeconds', 'OllamaTimeoutSeconds')
-        Steps = @('Mute', 'Outlook', 'Firefox', 'PyCharm', 'PlanningFolder', 'Tasks', 'Meetings', 'Docker', 'Ollama', 'Layout', 'Timer', 'Dashboard', 'Health', 'Maintenance', 'CopilotApp')
-        Layout = @('Monitor', 'WindowTimeoutSeconds', 'Slots')
-        Startup = @('MinimizeWindows', 'WatchMaintenance', 'CloseAfterSeconds', 'AutoStartSummary')
-        AI = @('Model', 'TimeoutSeconds', 'Synthetic', 'SyntheticRelativeRoot')
+        Planning    = @('OneDriveVariable', 'RelativeRoot', 'Template', 'CarryOver', 'IncludeMeetings', 'IncludeMeetingSubjects', 'CalendarTimeoutSeconds')
+        Apps        = @('PlaylistUrl', 'PyCharmPaths', 'DockerTimeoutSeconds', 'OllamaTimeoutSeconds')
+        Steps       = @('Mute', 'Outlook', 'Firefox', 'PyCharm', 'PlanningFolder', 'Tasks', 'Meetings', 'Docker', 'Ollama', 'Layout', 'Timer', 'Dashboard', 'Health', 'Maintenance', 'CopilotApp')
+        Layout      = @('Monitor', 'WindowTimeoutSeconds', 'Slots')
+        Startup     = @('MinimizeWindows', 'WatchMaintenance', 'CloseAfterSeconds', 'AutoStartSummary')
+        AI          = @('Model', 'TimeoutSeconds', 'Synthetic', 'SyntheticRelativeRoot')
         Maintenance = @('CheckIntervalDays', 'WindowsIntervalDays', 'Docker', 'Ollama', 'Copilot', 'Windows', 'Defender', 'OpenSettings', 'SkipWhenOffline')
-        Timer = @('Minutes', 'LogCompletedSessions', 'FlashOnExpiry')
-        Health = @('MinimumFreeGB', 'UptimeWarningDays')
-        EndOfDay = @('ReviewTasks', 'CloseApps', 'PrepareNextWeekday', 'OfferDockerStop', 'OfferOllamaStop', 'OfferShutdown', 'QuitTrayApps', 'TrayApps', 'QuitCopilotApp', 'AutoStartSummary')
-        Logging = @('RootVariable', 'RelativeRoot', 'RetentionDays', 'Transcript')
+        Timer       = @('Minutes', 'LogCompletedSessions', 'FlashOnExpiry')
+        Health      = @('MinimumFreeGB', 'UptimeWarningDays')
+        EndOfDay    = @('ReviewTasks', 'CloseApps', 'PrepareNextWeekday', 'OfferDockerStop', 'OfferOllamaStop', 'OfferShutdown', 'QuitTrayApps', 'TrayApps', 'QuitCopilotApp', 'AutoStartSummary')
+        Logging     = @('RootVariable', 'RelativeRoot', 'RetentionDays', 'Transcript')
     }
     foreach ($key in $Configuration.Keys) {
         if ($key -ne 'Name' -and -not $sections.ContainsKey($key)) { throw "Unknown configuration setting: $key" }
@@ -34,8 +34,7 @@ function Merge-WorkdayConfiguration {
         if ($Base[$key] -is [hashtable]) {
             if ($Override[$key] -isnot [hashtable]) { throw "Expected a settings table at $Prefix$key." }
             Merge-WorkdayConfiguration -Base $Base[$key] -Override $Override[$key] -Prefix "$Prefix$key."
-        }
-        else { $Base[$key] = $Override[$key] }
+        } else { $Base[$key] = $Override[$key] }
     }
 }
 
@@ -50,15 +49,15 @@ function Read-WorkdayConfiguration {
     Test-WorkdayConfigurationKeys -Configuration $configuration
     if ($configuration.Name -isnot [string] -or $configuration.Name -notmatch '^[a-zA-Z0-9][a-zA-Z0-9._-]*$') { throw 'Profile Name must be a simple filename-safe identifier.' }
     foreach ($group in @(
-        @{ Section = 'Steps'; Keys = @($configuration.Steps.Keys) }
-        @{ Section = 'Planning'; Keys = @('CarryOver', 'IncludeMeetings', 'IncludeMeetingSubjects') }
-        @{ Section = 'Maintenance'; Keys = @('Docker', 'Ollama', 'Copilot', 'Windows', 'Defender', 'OpenSettings', 'SkipWhenOffline') }
-        @{ Section = 'Timer'; Keys = @('LogCompletedSessions', 'FlashOnExpiry') }
-        @{ Section = 'EndOfDay'; Keys = @($configuration.EndOfDay.Keys | Where-Object { $_ -ne 'TrayApps' }) }
-        @{ Section = 'Startup'; Keys = @('MinimizeWindows', 'WatchMaintenance', 'AutoStartSummary') }
-        @{ Section = 'Logging'; Keys = @('Transcript') }
-        @{ Section = 'AI'; Keys = @('Synthetic') }
-    )) {
+            @{ Section = 'Steps'; Keys = @($configuration.Steps.Keys) }
+            @{ Section = 'Planning'; Keys = @('CarryOver', 'IncludeMeetings', 'IncludeMeetingSubjects') }
+            @{ Section = 'Maintenance'; Keys = @('Docker', 'Ollama', 'Copilot', 'Windows', 'Defender', 'OpenSettings', 'SkipWhenOffline') }
+            @{ Section = 'Timer'; Keys = @('LogCompletedSessions', 'FlashOnExpiry') }
+            @{ Section = 'EndOfDay'; Keys = @($configuration.EndOfDay.Keys | Where-Object { $_ -ne 'TrayApps' }) }
+            @{ Section = 'Startup'; Keys = @('MinimizeWindows', 'WatchMaintenance', 'AutoStartSummary') }
+            @{ Section = 'Logging'; Keys = @('Transcript') }
+            @{ Section = 'AI'; Keys = @('Synthetic') }
+        )) {
         foreach ($key in $group.Keys) {
             if ($configuration[$group.Section][$key] -isnot [bool]) { throw "$($group.Section).$key must be true or false." }
         }
@@ -81,9 +80,9 @@ function Read-WorkdayConfiguration {
             $slot.Row -lt 0 -or $slot.Row -ge $slot.Rows) { throw 'Invalid layout grid coordinates.' }
     }
     foreach ($value in @($configuration.Timer.Minutes, $configuration.Maintenance.CheckIntervalDays,
-        $configuration.Maintenance.WindowsIntervalDays, $configuration.Logging.RetentionDays,
-        $configuration.Layout.WindowTimeoutSeconds, $configuration.Planning.CalendarTimeoutSeconds,
-        $configuration.Apps.DockerTimeoutSeconds, $configuration.Apps.OllamaTimeoutSeconds, $configuration.AI.TimeoutSeconds)) {
+            $configuration.Maintenance.WindowsIntervalDays, $configuration.Logging.RetentionDays,
+            $configuration.Layout.WindowTimeoutSeconds, $configuration.Planning.CalendarTimeoutSeconds,
+            $configuration.Apps.DockerTimeoutSeconds, $configuration.Apps.OllamaTimeoutSeconds, $configuration.AI.TimeoutSeconds)) {
         if ($value -isnot [int] -or $value -lt 1) { throw 'Durations, timeouts, intervals, and retention must be positive integers.' }
     }
     if ($configuration.Timer.Minutes -gt 1440) { throw 'Timer.Minutes must not exceed 1440.' }

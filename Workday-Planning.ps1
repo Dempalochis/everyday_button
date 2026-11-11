@@ -57,12 +57,11 @@ function Read-WorkdayTasks {
                 Status = if ($check -match '[xX]') { 'Completed' } elseif ($check -eq '-') { 'Removed' } else { 'Open' }
                 Planned = $planned; Meeting = $meeting; Line = $index; Origin = ''
             }
-        }
-        elseif ($line -match '^\S' -and $line -notmatch '^\[|^Profile:') {
+        } elseif ($line -match '^\S' -and $line -notmatch '^\[|^Profile:') {
             $next = $index + 1
             while ($next -lt $lines.Count -and [string]::IsNullOrWhiteSpace($lines[$next])) { $next++ }
             if ($line.Trim() -in @('Tasks', 'Notes', 'Focus sessions', 'All unfinished tasks (future dates stay visible)',
-                'Completed / explicitly removed during review')) { $project = '' }
+                    'Completed / explicitly removed during review')) { $project = '' }
             elseif ($next -lt $lines.Count -and $lines[$next] -match '^[ \t]*(?:[-*][ \t]+)?\[(?:[ \t]*|[xX]|-)\]') {
                 $project = $line.Trim()
             }
@@ -99,7 +98,7 @@ function Get-WorkdayTaskFiles {
             if ($file.Name -notmatch '^(\d{8}) - day tasks\.txt$') { continue }
             $date = [datetime]::MinValue
             if (-not [datetime]::TryParseExact($Matches[1], 'yyyyMMdd', [Globalization.CultureInfo]::InvariantCulture,
-                [Globalization.DateTimeStyles]::None, [ref]$date)) {
+                    [Globalization.DateTimeStyles]::None, [ref]$date)) {
                 Write-Warning "Ignoring an invalid date in task filename: $($file.Name)"
                 continue
             }
@@ -189,9 +188,9 @@ function Get-WorkdayMorningTaskList {
     $text = Read-TaskText -Path $path
     $tasks = @(Read-WorkdayTasks -Text $text | Where-Object Status -EQ Open)
     $notice = if ($text.Contains('[backlog:reviewed]')) { 'Consolidated backlog' }
-        else { 'Latest saved-day carry-over; use Prepare next day for the one-time older-task recovery.' }
+    else { 'Latest saved-day carry-over; use Prepare next day for the one-time older-task recovery.' }
     return "$($tasks.Count) unfinished tasks | $notice`r`nFuture planned dates remain visible; only [x] confirms completion.`r`n`r`n" +
-        ((ConvertTo-WorkdayTaskLines -Tasks $tasks) -join "`r`n")
+    ((ConvertTo-WorkdayTaskLines -Tasks $tasks) -join "`r`n")
 }
 
 function ConvertTo-NextWorkdayDocument {
@@ -205,8 +204,7 @@ function ConvertTo-NextWorkdayDocument {
         if ($task.Planned) {
             $planned = [datetime]::ParseExact($task.Planned, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
             if ($task.Status -eq 'Deferred' -and $planned.Date -le $Plan.Date) { throw 'Deferred tasks need a planned date after the next workday.' }
-        }
-        elseif ($task.Status -eq 'Deferred') { throw 'Deferred tasks need a planned date (yyyy-MM-dd).' }
+        } elseif ($task.Status -eq 'Deferred') { throw 'Deferred tasks need a planned date (yyyy-MM-dd).' }
     }
     $duplicates = @($Tasks | Group-Object { Get-WorkdayTaskKey -Task $_ } | Where-Object Count -GT 1)
     if ($duplicates.Count) { throw 'Duplicate task descriptions in the same project must be merged before saving.' }
@@ -217,13 +215,12 @@ function ConvertTo-NextWorkdayDocument {
         foreach ($task in @(Read-WorkdayTasks -Text $Plan.TargetText)) { [void]$remove.Add($task.Line) }
         $kept = for ($index = 0; $index -lt $lines.Count; $index++) { if (-not $remove.Contains($index)) { $lines[$index] } }
         $base = ($kept -join "`r`n") -replace '(?s)\[next-day:start\].*?\[next-day:end\]', ''
-    }
-    else {
+    } else {
         $config = Get-WorkdayConfiguration
         $template = $config.Planning.Template
         if (-not [IO.Path]::IsPathRooted($template)) { $template = Join-Path $PSScriptRoot $template }
         $base = (Read-TaskText -Path $template).Replace('{{date}}', $Plan.Date.ToString('yyyy-MM-dd')).
-            Replace('{{weekday}}', $Plan.Date.DayOfWeek.ToString()).Replace('{{profile}}', $config.Name).Replace('{{openTasks}}', '')
+        Replace('{{weekday}}', $Plan.Date.DayOfWeek.ToString()).Replace('{{profile}}', $config.Name).Replace('{{openTasks}}', '')
         # Remove the template's empty task placeholder only, never user's existing content.
         $base = $base -replace '(?m)^-[ \t]+\[[ \t]*\][ \t]*\r?\n', ''
     }
@@ -258,8 +255,7 @@ function Save-NextWorkdayPlan {
         [IO.File]::WriteAllText($temporary, $Content, [Text.UTF8Encoding]::new($false))
         if ($Plan.Existing) { [IO.File]::Replace($temporary, $Plan.Path, [NullString]::Value) }
         else { [IO.File]::Move($temporary, $Plan.Path) }
-    }
-    finally {
+    } finally {
         if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) }
         $lock.Dispose()
     }
@@ -292,15 +288,14 @@ function New-DailyTaskFile {
         }
     }
     $content = $content.Replace('{{date}}', $Date.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)).Replace('{{weekday}}', $Date.DayOfWeek.ToString()).
-        Replace('{{profile}}', $config.Name).Replace('{{openTasks}}', ($tasks -join "`r`n"))
+    Replace('{{profile}}', $config.Name).Replace('{{openTasks}}', ($tasks -join "`r`n"))
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $path))
     $temporary = "$path.$([guid]::NewGuid().ToString('N')).tmp"
     try {
         [IO.File]::WriteAllText($temporary, $content, [Text.UTF8Encoding]::new($false))
         try { [IO.File]::Move($temporary, $path) }
         catch [IO.IOException] { if (-not [IO.File]::Exists($path)) { throw } }
-    }
-    finally { if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) } }
+    } finally { if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) } }
     return $path
 }
 
@@ -322,10 +317,10 @@ function Get-DailyTaskSummary {
         $sessions = @(Import-Csv -LiteralPath $sessionsPath | Where-Object TaskFile -EQ $path)
     }
     return [pscustomobject]@{
-        Path = $path
-        Open = @(Get-UnfinishedTasks -Text $text).Count
-        Completed = [regex]::Matches($text, '(?m)^\s*(?:[-*]\s+)?\[[xX]\]\s+\S').Count
-        FocusBlocks = $sessions.Count
+        Path         = $path
+        Open         = @(Get-UnfinishedTasks -Text $text).Count
+        Completed    = [regex]::Matches($text, '(?m)^\s*(?:[-*]\s+)?\[[xX]\]\s+\S').Count
+        FocusBlocks  = $sessions.Count
         FocusMinutes = ($sessions | Measure-Object Minutes -Sum).Sum
     }
 }
@@ -349,8 +344,7 @@ function Start-CalendarRead {
         $read.Process = Start-Process "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" `
             -ArgumentList $arguments -WindowStyle Hidden -PassThru -RedirectStandardOutput $read.OutputPath -RedirectStandardError $read.ErrorPath
         $null = $read.Process.Handle
-    }
-    catch { Stop-CalendarRead -Read $read; throw }
+    } catch { Stop-CalendarRead -Read $read; throw }
     return $read
 }
 
@@ -364,8 +358,7 @@ function Stop-CalendarRead {
             Stop-Process -Id $Read.Process.Id -ErrorAction Stop
             $Read.Process.WaitForExit()
         }
-    }
-    finally {
+    } finally {
         if ($Read.Process) { $Read.Process.Dispose() }
         foreach ($file in @($Read.OutputPath, $Read.ErrorPath, $Read.ResultPath, "$($Read.ResultPath).tmp")) {
             if ($file -and [IO.File]::Exists($file)) { [IO.File]::Delete($file) }
@@ -388,8 +381,7 @@ function Receive-CalendarRead {
         if ($Read.Process.ExitCode -ne 0) { throw "Classic Outlook calendar unavailable: $(([IO.File]::ReadAllText($Read.ErrorPath) -split "`r?`n")[0])" }
         $meetings = (Read-TaskText -Path $Read.OutputPath) | ConvertFrom-Json -ErrorAction Stop
         return $meetings
-    }
-    finally { Stop-CalendarRead -Read $Read }
+    } finally { Stop-CalendarRead -Read $Read }
 }
 
 function Get-CalendarMeetings {
@@ -419,8 +411,7 @@ function Update-DailyMeetings {
             }
         )
         if ($lines.Count -eq 0) { $lines = @('No meetings found in the default classic Outlook calendar.') }
-    }
-    catch {
+    } catch {
         $status = 'Warning'
         $message = $_.Exception.Message
         $lines = @('Calendar unavailable. See the run transcript; tasks have been preserved.')
@@ -432,14 +423,12 @@ function Update-DailyMeetings {
         $expression = [regex]::new('(?s)\[meetings:start\].*?\[meetings:end\]')
         $evaluator = [Text.RegularExpressions.MatchEvaluator]({ param($match); return $replacement }.GetNewClosure())
         $text = $expression.Replace($text, $evaluator, 1)
-    }
-    else { $text = "$header`r`n`r`n$text" }
+    } else { $text = "$header`r`n`r`n$text" }
     $temporary = "$Path.$([guid]::NewGuid().ToString('N')).tmp"
     try {
         [IO.File]::WriteAllText($temporary, $text, [Text.UTF8Encoding]::new($false))
         [IO.File]::Replace($temporary, $Path, [NullString]::Value)
-    }
-    finally { if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) } }
+    } finally { if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) } }
     return (New-WorkdayActionResult -Status $status -Message $message)
 }
 
@@ -469,6 +458,5 @@ function Save-FocusSession {
             $line = "`r`n- Focus $($Started.ToString('HH:mm'))-$($Completed.ToString('HH:mm')) ($Minutes min) $marker"
             [IO.File]::AppendAllText($TaskPath, $line, [Text.UTF8Encoding]::new($false))
         }
-    }
-    finally { if ($owned) { $mutex.ReleaseMutex() }; $mutex.Dispose() }
+    } finally { if ($owned) { $mutex.ReleaseMutex() }; $mutex.Dispose() }
 }

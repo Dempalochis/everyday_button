@@ -46,8 +46,7 @@ try {
             Assert ($partial.Stage -eq 'Outlook calendar' -and @($partial.Sources).Count -eq 1 -and
                 $partial.Sources[0].Text -like '*Saved work*') 'Saved tasks were lost when Outlook source collection failed.'
             Assert (-not @($partial.Sources | Where-Object Kind -EQ Calendar).Count) 'Unavailable calendar data was reported as an empty calendar.'
-        }
-        finally { $config.AI.Synthetic = $true }
+        } finally { $config.AI.Synthetic = $true }
     }
 
     & {
@@ -114,8 +113,7 @@ try {
             $state.Clock.Elapsed = [TimeSpan]::FromSeconds(61)
             Update-WorkdaySummaryPanel -State $state
             Assert ($state.Output.Text -like 'ERROR:*timed out*' -and $script:summaryGenerations -eq 2) 'A timeout with no collected sources was silently reported as a successful summary.'
-        }
-        finally {
+        } finally {
             $config.Planning.CalendarTimeoutSeconds = $previousLimit
             Stop-WorkdaySummaryWorker -State $state
             $panel.Dispose()
@@ -172,27 +170,25 @@ try {
         Update-WorkdaySummaryPanel -State $panel.Tag
         Assert ($panel.Tag.Output.Text -like 'ERROR:*') 'Helper/source failure was not shown on the interface.'
         Assert ($null -eq $panel.Tag.Process -and -not [IO.File]::Exists($panel.Tag.InputPath)) 'Helper or private inputs were left behind.'
-    }
-    finally { Stop-WorkdaySummaryWorker -State $panel.Tag; $panel.Dispose() }
+    } finally { Stop-WorkdaySummaryWorker -State $panel.Tag; $panel.Dispose() }
 
     & {
         $selectionCheck = @{ Value = $false }
         $timer = New-Object Windows.Forms.Timer
         $timer.Interval = 50
         $timer.Add_Tick({
-            $dialog = @([Windows.Forms.Application]::OpenForms | Where-Object Text -Like 'Review sources -*') | Select-Object -First 1
-            if (-not $dialog) { return }
-            $list = $dialog.Controls | Where-Object { $_ -is [Windows.Forms.CheckedListBox] }
-            $selectionCheck.Value = $list.GetItemChecked(0) -and -not $list.GetItemChecked(2)
-            $dialog.DialogResult = 'Cancel'; $dialog.Close(); $timer.Stop()
-        }.GetNewClosure())
+                $dialog = @([Windows.Forms.Application]::OpenForms | Where-Object Text -Like 'Review sources -*') | Select-Object -First 1
+                if (-not $dialog) { return }
+                $list = $dialog.Controls | Where-Object { $_ -is [Windows.Forms.CheckedListBox] }
+                $selectionCheck.Value = $list.GetItemChecked(0) -and -not $list.GetItemChecked(2)
+                $dialog.DialogResult = 'Cancel'; $dialog.Close(); $timer.Stop()
+            }.GetNewClosure())
         $timer.Start()
         try {
             $owner = New-Object Windows.Forms.Form
             $selected = @(Select-WorkdaySummarySources -Owner $owner -Sources $sources)
             Assert ($selectionCheck.Value -and $selected.Count -eq 0) 'Email default opt-in or cancel boundary is wrong.'
-        }
-        finally { $timer.Stop(); $timer.Dispose(); $owner.Dispose() }
+        } finally { $timer.Stop(); $timer.Dispose(); $owner.Dispose() }
     }
 
     & {
@@ -247,20 +243,16 @@ try {
             $warnings = $null
             Write-WorkdayProgress -Run $run -Current 'Locked' -WarningVariable warnings -WarningAction SilentlyContinue
             Assert ($warnings.Count -eq 1) 'A locked progress file was not reported as a warning.'
-        }
-        finally { $lock.Dispose() }
+        } finally { $lock.Dispose() }
         $lock = [IO.File]::Open((Get-WorkdayProgressPath), 'Open', 'Read', 'ReadWrite, Delete')
         try {
             Write-WorkdayProgress -Run $run -Current 'Shared reader' -WarningAction Stop
             Update-DashboardWorkflow -State $dashboard.Tag
             Assert ($dashboard.Tag.Workflow.Text -like '*Shared reader*') 'Progress was not replaced while the dashboard was reading it.'
-        }
-        finally { $lock.Dispose() }
+        } finally { $lock.Dispose() }
         Assert (-not @(Get-ChildItem -LiteralPath (Split-Path (Get-WorkdayProgressPath)) -Filter '*.tmp').Count) 'Temporary progress files were left behind.'
-    }
-    finally { $dashboard.Dispose() }
-}
-finally {
+    } finally { $dashboard.Dispose() }
+} finally {
     Remove-WorkdayTestFixture -Fixture $fixture
     [Windows.Forms.Application]::ExitThread()
 }

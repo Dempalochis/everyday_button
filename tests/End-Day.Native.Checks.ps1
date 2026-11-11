@@ -7,11 +7,11 @@ $form = New-Object Windows.Forms.Form
 $form.Text = 'Everyday Button disposable save-prompt test'
 $state = [pscustomobject]@{ AllowClose = $false; CloseRequests = 0; HideOnClose = $false }
 $form.Add_FormClosing({
-    param($sender, $eventArgs)
-    $state.CloseRequests++
-    $eventArgs.Cancel = -not $state.AllowClose
-    if ($state.HideOnClose) { $sender.Hide(); $eventArgs.Cancel = $true }
-}.GetNewClosure())
+        param($sender, $eventArgs)
+        $state.CloseRequests++
+        $eventArgs.Cancel = -not $state.AllowClose
+        if ($state.HideOnClose) { $sender.Hide(); $eventArgs.Cancel = $true }
+    }.GetNewClosure())
 try {
     $form.Show()
     [Windows.Forms.Application]::DoEvents()
@@ -69,8 +69,7 @@ try {
     if (-not $queue.Done -or (Test-EndSessionWindowOpen -Target $target)) {
         throw 'The test window did not close after it accepted the graceful request.'
     }
-}
-finally {
+} finally {
     $state.AllowClose = $true
     $form.Close()
     $form.Dispose()

@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 function Confirm-EndSessionAction {
     param($Form, [string]$Message)
     return ([Windows.Forms.MessageBox]::Show($Form, $Message, 'End session - please confirm',
-        'YesNo', 'Warning', 'Button2') -eq 'Yes')
+            'YesNo', 'Warning', 'Button2') -eq 'Yes')
 }
 
 function Write-EndSessionMessage {
@@ -36,7 +36,7 @@ function Update-EndSessionControls {
     $State.StopOllama.Enabled = $State.StopOllama.Enabled -and -not $State.AI.Process
     $State.PrepareNext.Enabled = $State.PrepareNext.Enabled -and $config.EndOfDay.PrepareNextWeekday -and $config.Steps.Tasks
     $State.QuitTray.Enabled = $State.QuitTray.Enabled -and $config.EndOfDay.QuitTrayApps -and
-        (@($config.EndOfDay.TrayApps).Count -gt 0 -or $config.EndOfDay.QuitCopilotApp)
+    (@($config.EndOfDay.TrayApps).Count -gt 0 -or $config.EndOfDay.QuitCopilotApp)
     $State.StopDocker.Enabled = $State.StopDocker.Enabled -and $config.EndOfDay.OfferDockerStop
     $State.StopOllama.Enabled = $State.StopOllama.Enabled -and $config.EndOfDay.OfferOllamaStop
     $State.Shutdown.Enabled = $State.Shutdown.Enabled -and $config.EndOfDay.OfferShutdown
@@ -45,9 +45,9 @@ function Update-EndSessionControls {
     $State.BusyLabel.Visible = [bool]$working
     if ($working) {
         $State.BusyLabel.Text = if ($State.Worker) { "Working: $($State.WorkerName)... please wait." }
-            elseif ($State.Queue -and -not $State.Queue.Done) { 'Working: closing selected apps. Answer any save prompts in those apps.' }
-            elseif ($readingSources) { "Working: reading summary sources from Outlook ($([int]$State.AI.Clock.Elapsed.TotalSeconds)s)..." }
-            else { "Ollama summary generating in the background ($([int]$State.AI.Clock.Elapsed.TotalSeconds)s); you can continue." }
+        elseif ($State.Queue -and -not $State.Queue.Done) { 'Working: closing selected apps. Answer any save prompts in those apps.' }
+        elseif ($readingSources) { "Working: reading summary sources from Outlook ($([int]$State.AI.Clock.Elapsed.TotalSeconds)s)..." }
+        else { "Ollama summary generating in the background ($([int]$State.AI.Clock.Elapsed.TotalSeconds)s); you can continue." }
     }
     $next = $null
     foreach ($step in $State.StepButtons) {
@@ -84,8 +84,7 @@ function Start-EndSessionTerminalSelection {
         $State.QueueKey = 'Terminals'
         $State.Reviewed.Checked = $false
         Write-EndSessionMessage -State $State -Message 'Starting confirmed terminal-close queue. This procedure and host are protected.'
-    }
-    finally { $dialog.Dispose() }
+    } finally { $dialog.Dispose() }
 }
 
 function Complete-EndSessionStep {
@@ -103,13 +102,11 @@ function Start-EndSessionAutoSummary {
     try {
         Start-WorkdaySummaryWorker -State $State.AI -Operation Sources
         Write-EndSessionMessage -State $State -Message 'Reflection summary started: reading sources from Outlook before apps close. Review them when prompted; nothing is sent to Ollama until you click Generate.'
-    }
-    catch {
+    } catch {
         $State.AI.Output.Text = "ERROR: $($_.Exception.Message)"
         $State.AI.Status.Text = 'Summary could not start automatically. Use the summary button to retry.'
         Write-EndSessionMessage -State $State -Message "ERROR: Reflection summary could not start: $($_.Exception.Message)"
-    }
-    finally { Update-EndSessionControls -State $State }
+    } finally { Update-EndSessionControls -State $State }
 }
 
 function Invoke-EndSessionUiAction {
@@ -120,34 +117,30 @@ function Invoke-EndSessionUiAction {
             $result = Invoke-WorkdayStep -Run $State.Run -Name $Name -Action $Action
             if ($result.Status -eq 'Failed') { throw $result.Message }
             $status = $result.Status
-        }
-        else {
+        } else {
             $result = & $Action
             if ($result -and $result.PSObject.Properties['Status']) { $status = $result.Status }
         }
         if ($StepKey -and $status -eq 'Ready') { Complete-EndSessionStep -State $State -Key $StepKey }
-    }
-    catch {
+    } catch {
         Write-EndSessionMessage -State $State -Message "ERROR: $($_.Exception.Message)"
         [void][Windows.Forms.MessageBox]::Show($State.Form, $_.Exception.Message, 'End session - action not completed', 'OK', 'Warning')
-    }
-    finally { Update-EndSessionControls -State $State }
+    } finally { Update-EndSessionControls -State $State }
 }
 
 function Prepare-EndSessionNextWorkday {
     param($State)
     $next = Get-NextWorkday
     if (-not (Confirm-EndSessionAction -Form $State.Form -Message (
-        "Have you marked completed tasks [x] and saved today's file in Notepad++? Review unfinished tasks, add new tasks and optionally link meetings for $($next.ToString('yyyy-MM-dd'))? Source files will not be modified. If the next-day file already exists, close Notepad++ before saving the merge (including inactive tabs)."
-    ))) { return (New-WorkdayActionResult -Status Skipped -Message 'Carry-over preparation cancelled.') }
+                "Have you marked completed tasks [x] and saved today's file in Notepad++? Review unfinished tasks, add new tasks and optionally link meetings for $($next.ToString('yyyy-MM-dd'))? Source files will not be modified. If the next-day file already exists, close Notepad++ before saving the merge (including inactive tabs)."
+            ))) { return (New-WorkdayActionResult -Status Skipped -Message 'Carry-over preparation cancelled.') }
     $plan = New-NextWorkdayPlan -Date $next
     $dialog = New-NextWorkdayForm -Plan $plan
     try {
         if ($dialog.ShowDialog($State.Form) -ne 'OK') { return (New-WorkdayActionResult -Status Skipped -Message 'Next-day planning cancelled; no file changes saved.') }
         Write-EndSessionMessage -State $State -Message "Next workday prepared: $($dialog.Tag.SavedPath). Consolidated unfinished tasks, new tasks and reviewed meeting links saved."
         $State.Reviewed.Checked = $false
-    }
-    finally { $dialog.Dispose() }
+    } finally { $dialog.Dispose() }
 }
 
 function Refresh-EndSessionList {
@@ -160,11 +153,11 @@ function Refresh-EndSessionList {
         $State.Grid.Rows[$index].Tag = $window
     }
     $manual = @($windows | Where-Object { $_.Protection } |
-        ForEach-Object { "$($_.Application): $($_.Protection)" } | Sort-Object -Unique)
+            ForEach-Object { "$($_.Application): $($_.Protection)" } | Sort-Object -Unique)
     $docker = @(Get-EndSessionBackgroundProcesses -Names @('Docker Desktop', 'com.docker.backend', 'dockerd'))
     $ollama = @(Get-EndSessionBackgroundProcesses -Names @('ollama app', 'ollama', 'ollama_llama_server'))
     $State.Manual.Text = "Manual review (not auto-closed):`r`n" + ($manual -join "`r`n") +
-        "`r`nDocker processes in this session: $($docker.Count); Ollama: $($ollama.Count). Background tools are optional to stop."
+    "`r`nDocker processes in this session: $($docker.Count); Ollama: $($ollama.Count). Background tools are optional to stop."
     $State.Status.Text = "$($State.Grid.Rows.Count) application windows available. Save your work, then request closure of selected windows."
     Update-EndSessionControls -State $State
 }
@@ -179,8 +172,8 @@ function Start-EndSessionCloseSelection {
     )
     if ($targets.Count -eq 0) { throw 'Select at least one application window to close.' }
     $message = "Request closure of $($targets.Count) selected window(s)?`r`n`r`n" +
-        'This does NOT save documents automatically. Save browser forms and drafts first. ' +
-        'Apps may show their own save prompts. The queue waits for each window; nothing is force-closed.'
+    'This does NOT save documents automatically. Save browser forms and drafts first. ' +
+    'Apps may show their own save prompts. The queue waits for each window; nothing is force-closed.'
     if (-not (Confirm-EndSessionAction -Form $State.Form -Message $message)) { return }
     $State.Reviewed.Checked = $false
     $State.Queue = New-EndSessionCloseQueue -Targets $targets
@@ -194,27 +187,25 @@ function Start-EndSessionBackgroundStop {
     $config = Get-WorkdayConfiguration
     $warning = if ($Application -eq 'Docker') {
         'Stop Docker Desktop? Running containers and services will be interrupted, including work that may be using them. No forced stop will be used.'
-    }
-    elseif ($Application -eq 'Ollama') {
+    } elseif ($Application -eq 'Ollama') {
         'Stop local Ollama processes? This terminates active inference requests and unloads models. Model files are not deleted.'
-    }
-    else {
+    } else {
         $names = @(@($config.EndOfDay.TrayApps) + @(if ($config.EndOfDay.QuitCopilotApp) { 'GitHub Copilot desktop app' }))
         "Quit tray applications ($($names -join ', '))? Closing their windows only hides them in the notification area. " +
-            'Active calls end, unsent chat drafts may be lost, and running Copilot agent sessions stop. ' +
-            'Only processes owned by you in this session are stopped; Copilot is not waited for.'
+        'Active calls end, unsent chat drafts may be lost, and running Copilot agent sessions stop. ' +
+        'Only processes owned by you in this session are stopped; Copilot is not waited for.'
     }
     if (-not (Confirm-EndSessionAction -Form $State.Form -Message $warning)) { return }
     $State.Reviewed.Checked = $false
     $State.Worker = [PowerShell]::Create()
     [void]$State.Worker.AddScript({
-        param($Path, $Application, $Timeout, $TrayApps, $QuitCopilot)
-        $ErrorActionPreference = 'Stop'
-        . $Path
-        if ($Application -eq 'Docker') { Stop-EndSessionDocker -Confirmed $true -TimeoutSeconds $Timeout }
-        elseif ($Application -eq 'Ollama') { Stop-EndSessionOllama -Confirmed $true }
-        else { Invoke-EndSessionTrayQuit -Confirmed $true -Names $TrayApps -QuitCopilot $QuitCopilot }
-    }).AddArgument($State.CorePath).AddArgument($Application).AddArgument($config.Apps.DockerTimeoutSeconds).AddArgument([string[]]@($config.EndOfDay.TrayApps)).AddArgument([bool]$config.EndOfDay.QuitCopilotApp)
+            param($Path, $Application, $Timeout, $TrayApps, $QuitCopilot)
+            $ErrorActionPreference = 'Stop'
+            . $Path
+            if ($Application -eq 'Docker') { Stop-EndSessionDocker -Confirmed $true -TimeoutSeconds $Timeout }
+            elseif ($Application -eq 'Ollama') { Stop-EndSessionOllama -Confirmed $true }
+            else { Invoke-EndSessionTrayQuit -Confirmed $true -Names $TrayApps -QuitCopilot $QuitCopilot }
+        }).AddArgument($State.CorePath).AddArgument($Application).AddArgument($config.Apps.DockerTimeoutSeconds).AddArgument([string[]]@($config.EndOfDay.TrayApps)).AddArgument([bool]$config.EndOfDay.QuitCopilotApp)
     $State.WorkerStarted = Get-Date
     $State.WorkerClock = [Diagnostics.Stopwatch]::StartNew()
     $State.WorkerName = if ($Application -eq 'Tray') { 'Quit tray apps' } else { "Stop $Application" }
@@ -231,8 +222,8 @@ function Request-EndSessionShutdown {
     $remaining = @(Get-EndSessionWindows | Where-Object { -not $_.Protection })
     if ($remaining.Count) { throw "$($remaining.Count) application window(s) are still open. Refresh and finish closing them first." }
     $message = 'Shut down Windows now?' + "`r`n`r`n" +
-        'Confirm that documents and web drafts are saved, cloud sync has finished, and terminal jobs and installers are safe to end. ' +
-        'Protected/background tools may still be running. Windows can still show its own shutdown blockers. No forced-close flag will be used.'
+    'Confirm that documents and web drafts are saved, cloud sync has finished, and terminal jobs and installers are safe to end. ' +
+    'Protected/background tools may still be running. Windows can still show its own shutdown blockers. No forced-close flag will be used.'
     if (-not (Confirm-EndSessionAction -Form $State.Form -Message $message)) { return }
     Invoke-EndSessionShutdown -Reviewed $true -Confirmed $true
     Complete-EndSessionStep -State $State -Key 'Shutdown'
@@ -252,21 +243,18 @@ function Update-EndSessionProgress {
             $message = $result -join ' '
             Complete-EndSessionStep -State $State -Key $State.WorkerKey
             $State.Status.Text = 'Background command finished. Refresh the checklist to inspect current processes.'
-        }
-        catch {
+        } catch {
             $status = 'Failed'
             $message = $_.Exception.Message
             Write-EndSessionMessage -State $State -Message "ERROR: $($_.Exception.Message)"
             $State.Status.Text = 'The background stop did not complete successfully. See the error below; no retry or force-stop was attempted.'
-        }
-        finally {
+        } finally {
             try {
                 if ($State.Run) {
                     $null = Save-WorkdayStepResult -Run $State.Run -Name $State.WorkerName -Status $status -Message $message `
                         -Started $State.WorkerStarted -DurationMs $State.WorkerClock.Elapsed.TotalMilliseconds
                 }
-            }
-            finally { $State.Worker.Dispose(); $State.Worker = $null }
+            } finally { $State.Worker.Dispose(); $State.Worker = $null }
         }
     }
     if ($State.Queue -and -not $State.Queue.Done) {
@@ -293,8 +281,7 @@ function Update-EndSessionProgress {
                 try {
                     Refresh-EndSessionList -State $State
                     Write-EndSessionMessage -State $State -Message 'Application list refreshed automatically.'
-                }
-                catch { Write-EndSessionMessage -State $State -Message "ERROR: Automatic list refresh failed: $($_.Exception.Message). Use Refresh list." }
+                } catch { Write-EndSessionMessage -State $State -Message "ERROR: Automatic list refresh failed: $($_.Exception.Message). Use Refresh list." }
             }
         }
     }
@@ -420,24 +407,24 @@ function New-EndSessionForm {
         Queue = $null; Worker = $null; Pending = $null; MonitorFailed = $false; AutoSummaryStarted = $false
         Run = $Run; WorkerStarted = $null; WorkerClock = $null; WorkerName = ''; WorkerKey = ''
         CorePath = "$PSScriptRoot\Workday-EndSession.ps1"
-        Pulse = [Windows.Forms.Timer]::new()
+        Pulse    = [Windows.Forms.Timer]::new()
     }
     $form.Tag = $state
     $review.Add_Click({
-        Invoke-EndSessionUiAction -State $state -Name 'Review daily tasks and focus summary' -StepKey 'Review' -Action {
-            Open-EndSessionTasks
-            $summary = Get-DailyTaskSummary
-            $state.Reviewed.Checked = $false
-            Write-EndSessionMessage -State $state -Message "$($summary.Completed) completed; $($summary.Open) open; $($summary.FocusBlocks) focus blocks ($($summary.FocusMinutes) min). Mark [x], save in Notepad++, then prepare the next workday."
-        }
-        # Without a preparation step, opening the review is the last chance to read Outlook before apps close.
-        if ($state.Completed.Contains('Review') -and -not (Get-WorkdayConfiguration).EndOfDay.PrepareNextWeekday) { Start-EndSessionAutoSummary -State $state }
-    }.GetNewClosure())
+            Invoke-EndSessionUiAction -State $state -Name 'Review daily tasks and focus summary' -StepKey 'Review' -Action {
+                Open-EndSessionTasks
+                $summary = Get-DailyTaskSummary
+                $state.Reviewed.Checked = $false
+                Write-EndSessionMessage -State $state -Message "$($summary.Completed) completed; $($summary.Open) open; $($summary.FocusBlocks) focus blocks ($($summary.FocusMinutes) min). Mark [x], save in Notepad++, then prepare the next workday."
+            }
+            # Without a preparation step, opening the review is the last chance to read Outlook before apps close.
+            if ($state.Completed.Contains('Review') -and -not (Get-WorkdayConfiguration).EndOfDay.PrepareNextWeekday) { Start-EndSessionAutoSummary -State $state }
+        }.GetNewClosure())
     $prepare.Add_Click({
-        Invoke-EndSessionUiAction -State $state -Name 'Prepare next workday' -StepKey 'Prepare' -Action { Prepare-EndSessionNextWorkday -State $state }
-        # Preparation confirms that today's tasks were reviewed and saved, so the summary can read them now.
-        if ($state.Completed.Contains('Prepare')) { Start-EndSessionAutoSummary -State $state }
-    }.GetNewClosure())
+            Invoke-EndSessionUiAction -State $state -Name 'Prepare next workday' -StepKey 'Prepare' -Action { Prepare-EndSessionNextWorkday -State $state }
+            # Preparation confirms that today's tasks were reviewed and saved, so the summary can read them now.
+            if ($state.Completed.Contains('Prepare')) { Start-EndSessionAutoSummary -State $state }
+        }.GetNewClosure())
     $refresh.Add_Click({ Invoke-EndSessionUiAction -State $state -Name 'Refresh final checklist' -StepKey 'Refresh' -Action { Refresh-EndSessionList -State $state } }.GetNewClosure())
     $close.Add_Click({ Invoke-EndSessionUiAction -State $state -Name 'Request app closure' -Action { Start-EndSessionCloseSelection -State $state } }.GetNewClosure())
     $terminals.Add_Click({ Invoke-EndSessionUiAction -State $state -Name 'Confirm terminal closure' -Action { Start-EndSessionTerminalSelection -State $state } }.GetNewClosure())
@@ -447,39 +434,38 @@ function New-EndSessionForm {
     $ollama.Add_Click({ Invoke-EndSessionUiAction -State $state -Name 'Confirm Ollama stop' -Action { Start-EndSessionBackgroundStop -State $state -Application Ollama } }.GetNewClosure())
     $shutdown.Add_Click({ Invoke-EndSessionUiAction -State $state -Name 'Confirm Windows shutdown' -Action { Request-EndSessionShutdown -State $state } }.GetNewClosure())
     $reviewed.Add_CheckedChanged({
-        if ($state.Reviewed.Checked -and $state.LastStep -lt 9) { $state.LastStep = 9 }
-        Update-EndSessionControls -State $state
-    }.GetNewClosure())
+            if ($state.Reviewed.Checked -and $state.LastStep -lt 9) { $state.LastStep = 9 }
+            Update-EndSessionControls -State $state
+        }.GetNewClosure())
     $state.Pulse.Interval = 500
     $state.Pulse.Add_Tick({
-        try { Update-EndSessionProgress -State $state }
-        catch {
-            $state.Pulse.Stop()
-            $state.MonitorFailed = $true
-            Update-EndSessionControls -State $state
-            Write-EndSessionMessage -State $state -Message "Monitor stopped: $($_.Exception.Message). Finish manually; no forced actions were taken."
-        }
-    }.GetNewClosure())
+            try { Update-EndSessionProgress -State $state }
+            catch {
+                $state.Pulse.Stop()
+                $state.MonitorFailed = $true
+                Update-EndSessionControls -State $state
+                Write-EndSessionMessage -State $state -Message "Monitor stopped: $($_.Exception.Message). Finish manually; no forced actions were taken."
+            }
+        }.GetNewClosure())
     $form.Add_Shown({
-        Invoke-EndSessionUiAction -State $state -Action { Refresh-EndSessionList -State $state }
-        $state.Pulse.Start()
-    }.GetNewClosure())
+            Invoke-EndSessionUiAction -State $state -Action { Refresh-EndSessionList -State $state }
+            $state.Pulse.Start()
+        }.GetNewClosure())
     $form.Add_FormClosing({
-        param($sender, $eventArgs)
-        if ($state.Worker -and -not $state.Pending.IsCompleted) {
-            $eventArgs.Cancel = $true
-            [void][Windows.Forms.MessageBox]::Show($sender, 'Wait for the background stop operation to finish before closing.', 'Operation still running')
-        }
-        elseif ($state.Worker) {
-            Invoke-EndSessionUiAction -State $state -Name 'Finish background stop' -Action { Update-EndSessionProgress -State $state }
-        }
-    }.GetNewClosure())
+            param($sender, $eventArgs)
+            if ($state.Worker -and -not $state.Pending.IsCompleted) {
+                $eventArgs.Cancel = $true
+                [void][Windows.Forms.MessageBox]::Show($sender, 'Wait for the background stop operation to finish before closing.', 'Operation still running')
+            } elseif ($state.Worker) {
+                Invoke-EndSessionUiAction -State $state -Name 'Finish background stop' -Action { Update-EndSessionProgress -State $state }
+            }
+        }.GetNewClosure())
     $form.Add_FormClosed({
-        $state.Pulse.Stop()
-        $state.Pulse.Dispose()
-        if ($state.Worker) { $state.Worker.Dispose() }
-        Stop-WorkdaySummaryWorker -State $state.AI
-    }.GetNewClosure())
+            $state.Pulse.Stop()
+            $state.Pulse.Dispose()
+            if ($state.Worker) { $state.Worker.Dispose() }
+            Stop-WorkdaySummaryWorker -State $state.AI
+        }.GetNewClosure())
     Update-EndSessionControls -State $state
     return $form
 }
@@ -496,18 +482,16 @@ if ($MyInvocation.InvocationName -ne '.') {
         Initialize-DesktopInterop
         $form = New-EndSessionForm -Run $run
         $form.Add_Shown({
-            param($sender, $eventArgs)
-            [EverydayButton.Desktop]::RevealWindow($sender.Handle)
-        })
+                param($sender, $eventArgs)
+                [EverydayButton.Desktop]::RevealWindow($sender.Handle)
+            })
         try { [Windows.Forms.Application]::Run($form) }
         finally { $form.Dispose(); [Windows.Forms.Application]::ExitThread() }
-    }
-    catch {
+    } catch {
         Write-Error $_ -ErrorAction Continue
         Add-Type -AssemblyName System.Windows.Forms
         [void][Windows.Forms.MessageBox]::Show($_.Exception.Message, 'End session failed; finish saving and closing manually.')
         exit 1
-    }
-    finally { if ($run) { Complete-WorkdayRun -Run $run }; $mutex.Dispose() }
+    } finally { if ($run) { Complete-WorkdayRun -Run $run }; $mutex.Dispose() }
     exit 0
 }

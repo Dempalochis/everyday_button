@@ -31,15 +31,15 @@ try {
     Assert-Throws { Test-WorkdayConfigurationKeys -Configuration $invalidBase } '*Missing configuration setting: Steps.Tasks*'
     $invalidPath = Join-Path $fixture.Root 'invalid.psd1'
     foreach ($invalid in @(
-        "@{ Steps = @{ Tasks = 'false' } }",
-        "@{ Timer = @{ LogCompletedSessions = 'false' } }",
-        "@{ Logging = @{ RelativeRoot = '..\outside' } }",
-        "@{ Planning = @{ RelativeRoot = '..\outside' } }",
-        "@{ Unexpected = 1 }",
-        "@{ Layout = @{ Monitor = 'Nowhere' } }",
-        "@{ Layout = @{ Monitor = 'mouse' } }",
-        "@{ Timer = @{ Minutes = 0 } }"
-    )) {
+            "@{ Steps = @{ Tasks = 'false' } }",
+            "@{ Timer = @{ LogCompletedSessions = 'false' } }",
+            "@{ Logging = @{ RelativeRoot = '..\outside' } }",
+            "@{ Planning = @{ RelativeRoot = '..\outside' } }",
+            "@{ Unexpected = 1 }",
+            "@{ Layout = @{ Monitor = 'Nowhere' } }",
+            "@{ Layout = @{ Monitor = 'mouse' } }",
+            "@{ Timer = @{ Minutes = 0 } }"
+        )) {
         [IO.File]::WriteAllText($invalidPath, $invalid)
         Assert-Throws { Read-WorkdayConfiguration -Path $invalidPath } '*'
     }
@@ -63,8 +63,7 @@ try {
     try {
         $env:EVERYDAY_BUTTON_TEST_ONEDRIVE = ''
         Assert-Throws { Get-PlanningFolder } '*is not set*'
-    }
-    finally { $env:EVERYDAY_BUTTON_TEST_ONEDRIVE = $savedDrive }
+    } finally { $env:EVERYDAY_BUTTON_TEST_ONEDRIVE = $savedDrive }
 
     & {
         function Get-AppWindow { return $null }
@@ -162,8 +161,7 @@ try {
         Assert ((Invoke-WorkdayStep -Run $run -Name 'Disabled' -Enabled $false -Action { throw 'Must not run' }).Status -eq 'Skipped') 'Disabled step ran.'
         Assert ((Invoke-WorkdayStep -Run $run -Name 'Warning' -Action { New-WorkdayActionResult -Status Warning -Message 'Test warning' }).Status -eq 'Warning') 'Warning status was lost.'
         Assert ((Invoke-WorkdayStep -Run $run -Name 'Failure' -Action { throw 'Test failure' }).Status -eq 'Failed') 'Failure was not captured.'
-    }
-    finally { Complete-WorkdayRun -Run $run; $config.Logging.Transcript = $false }
+    } finally { Complete-WorkdayRun -Run $run; $config.Logging.Transcript = $false }
     $rows = @(Import-Csv -LiteralPath $run.CsvPath)
     Assert ($rows.Count -eq 4 -and $rows[-1].Name -eq 'Total' -and [double]$rows[-1].DurationMs -gt 0) 'Timing CSV lacks step results or total duration.'
     Assert ((Read-TaskText -Path $run.TranscriptPath).Contains('Test failure')) 'Transcript did not preserve the failure.'
@@ -314,10 +312,8 @@ try {
         Assert ($state.Logged -and $state.Status.Text -like '*daily tasks disabled*') 'Tasks-disabled focus logging was not explicitly CSV-only.'
         Assert (@(Import-Csv -LiteralPath $sessionsPath).Count -eq 3) 'CSV-only completion was not recorded.'
         Assert ((Import-Csv -LiteralPath $sessionsPath | Select-Object -Last 1).Minutes -eq 10) 'An adjusted focus block logged its old duration.'
-    }
-    finally { $timer.Tag.LogEnabled = $false; $timer.Close(); $timer.Dispose(); [Windows.Forms.Application]::ExitThread() }
+    } finally { $timer.Tag.LogEnabled = $false; $timer.Close(); $timer.Dispose(); [Windows.Forms.Application]::ExitThread() }
 
     Write-Host 'Configuration, planning, meetings, timing, maintenance, health, carry-over, and focus logging checks passed.' -ForegroundColor Green
-}
-finally { Remove-WorkdayTestFixture -Fixture $fixture }
+} finally { Remove-WorkdayTestFixture -Fixture $fixture }
 exit 0

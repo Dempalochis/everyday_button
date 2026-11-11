@@ -26,7 +26,7 @@ function Write-WorkdayProgress {
     $state = @{
         RunId = $Run.Id; Started = $Run.Started.ToString('o'); Updated = (Get-Date).ToString('o')
         Current = $Current; CurrentStarted = (Get-Date).ToString('o'); Finished = $Finished
-        Results = @($Run.Results.ToArray())
+        Results        = @($Run.Results.ToArray())
         MaintenancePid = if ($script:WorkdayToolProcesses -and $script:WorkdayToolProcesses['Updates']) {
             $script:WorkdayToolProcesses['Updates'].Process.Id
         } else { $null }
@@ -40,14 +40,12 @@ function Write-WorkdayProgress {
                 if ([IO.File]::Exists($path)) { [IO.File]::Replace($temporary, $path, [NullString]::Value) }
                 else { [IO.File]::Move($temporary, $path) }
                 break
-            }
-            catch [IO.IOException], [UnauthorizedAccessException] {
+            } catch [IO.IOException], [UnauthorizedAccessException] {
                 if ($attempt -ge 20) { throw }
                 Start-Sleep -Milliseconds 50
             }
         }
-    }
-    catch { Write-Warning "Startup progress could not be updated: $($_.Exception.Message)" }
+    } catch { Write-Warning "Startup progress could not be updated: $($_.Exception.Message)" }
     finally { if ([IO.File]::Exists($temporary)) { try { [IO.File]::Delete($temporary) } catch { } } }
 }
 
@@ -64,10 +62,10 @@ function New-WorkdayRun {
     $run = [pscustomobject]@{
         Id = $runId; Kind = $Kind; Profile = $config.Name
         Started = Get-Date; Clock = [Diagnostics.Stopwatch]::StartNew()
-        CsvPath = Join-Path $root "$runId-$Kind.steps.csv"
-        TranscriptPath = Join-Path $root "$runId-$Kind.transcript.txt"
+        CsvPath           = Join-Path $root "$runId-$Kind.steps.csv"
+        TranscriptPath    = Join-Path $root "$runId-$Kind.transcript.txt"
         TranscriptStarted = $false
-        Results = [Collections.Generic.List[object]]::new()
+        Results           = [Collections.Generic.List[object]]::new()
     }
     if ($config.Logging.Transcript) {
         Start-Transcript -LiteralPath $run.TranscriptPath -ErrorAction Stop | Out-Host
@@ -87,8 +85,7 @@ function Start-WorkdaySpinner {
     try {
         if (-not ('EverydayButton.ConsoleSpinner' -as [type])) { Add-Type -Path "$PSScriptRoot\Workday-Desktop.cs" }
         return [EverydayButton.ConsoleSpinner]::new($Label, $DelayMilliseconds)
-    }
-    catch {
+    } catch {
         Write-Verbose "Progress indicator unavailable: $($_.Exception.Message)"
         return $null
     }
@@ -110,18 +107,17 @@ function Invoke-WorkdayStep {
             $status = 'Ready'
             $message = 'Done'
             if ($actionResults.Count -gt 0) {
-                $status = if (@($actionResults | Where-Object Status -eq 'Failed').Count) { 'Failed' }
-                    elseif (@($actionResults | Where-Object Status -eq 'Warning').Count) { 'Warning' }
-                    elseif (@($actionResults | Where-Object Status -ne 'Skipped').Count) { 'Ready' } else { 'Skipped' }
+                $status = if (@($actionResults | Where-Object Status -EQ 'Failed').Count) { 'Failed' }
+                elseif (@($actionResults | Where-Object Status -EQ 'Warning').Count) { 'Warning' }
+                elseif (@($actionResults | Where-Object Status -NE 'Skipped').Count) { 'Ready' } else { 'Skipped' }
                 $message = ($actionResults.Message -join '; ')
             }
-        }
-        catch { $status = 'Failed'; $message = $_.Exception.Message }
+        } catch { $status = 'Failed'; $message = $_.Exception.Message }
         finally { if ($spinner) { $spinner.Dispose() } }
     }
     $clock.Stop()
     return (Save-WorkdayStepResult -Run $Run -Name $Name -Status $status -Message $message `
-        -Started $started -DurationMs $clock.Elapsed.TotalMilliseconds)
+            -Started $started -DurationMs $clock.Elapsed.TotalMilliseconds)
 }
 
 function Save-WorkdayStepResult {
@@ -129,7 +125,7 @@ function Save-WorkdayStepResult {
     $result = [pscustomobject]@{
         RunId = $Run.Id; Profile = $Run.Profile; Name = $Name
         Status = $Status; Message = $Message
-        Started = $Started.ToString('o')
+        Started    = $Started.ToString('o')
         DurationMs = [math]::Round($DurationMs, 1)
     }
     $result | Export-Csv -LiteralPath $Run.CsvPath -NoTypeInformation -Append -Encoding UTF8
@@ -145,13 +141,12 @@ function Complete-WorkdayRun {
     $Run.Clock.Stop()
     try {
         $status = if (@($Run.Results | Where-Object Status -EQ 'Failed').Count) { 'Failed' }
-            elseif (@($Run.Results | Where-Object Status -EQ 'Warning').Count) { 'Warning' } else { 'Ready' }
+        elseif (@($Run.Results | Where-Object Status -EQ 'Warning').Count) { 'Warning' } else { 'Ready' }
         $null = Save-WorkdayStepResult -Run $Run -Name Total -Status $status -Message 'Entire run' `
             -Started $Run.Started -DurationMs $Run.Clock.Elapsed.TotalMilliseconds
         Write-Host "`nTotal: $([math]::Round($Run.Clock.Elapsed.TotalSeconds, 2)) seconds. Timing CSV: $($Run.CsvPath)"
         Write-WorkdayProgress -Run $Run -Current 'Startup finished' -Finished $true
-    }
-    finally {
+    } finally {
         if ($Run.TranscriptStarted) { Stop-Transcript -ErrorAction Stop | Out-Host; $Run.TranscriptStarted = $false }
     }
 }
@@ -184,6 +179,5 @@ function Set-WorkdayLastChecked {
     try {
         [IO.File]::WriteAllText($temporary, ($state | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
         Move-Item -LiteralPath $temporary -Destination $path -Force -ErrorAction Stop
-    }
-    finally { if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary } }
+    } finally { if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary } }
 }

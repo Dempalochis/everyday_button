@@ -18,8 +18,7 @@ try {
         @{ Draft = Invoke-WorkdayLocalSummary -Sources @($data.Sources) -Date $date -Purpose $data.Purpose }
     }
     Write-WorkdaySummaryJson -Path $OutputPath -Value $result
-}
-catch {
+} catch {
     Write-WorkdaySummaryJson -Path $OutputPath -Value @{ Error = $_.Exception.Message }
     exit 1
 }

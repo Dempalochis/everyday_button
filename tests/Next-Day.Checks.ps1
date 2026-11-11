@@ -157,8 +157,6 @@ try {
         Assert (-not $state.Save.Enabled -and -not $state.Content) 'Editing tasks did not invalidate the reviewed preview.'
         $form.Close()
         Assert (-not [IO.File]::Exists($uiPlan.Path)) 'Closing/cancelling the dialog saved a plan.'
-    }
-    finally { $form.Dispose(); [Windows.Forms.Application]::ExitThread() }
-}
-finally { Remove-WorkdayTestFixture -Fixture $fixture }
+    } finally { $form.Dispose(); [Windows.Forms.Application]::ExitThread() }
+} finally { Remove-WorkdayTestFixture -Fixture $fixture }
 Write-Host 'Flexible tasks, grouped recovery, safe merging, meetings and next-day UI checks passed.'

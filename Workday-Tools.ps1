@@ -22,7 +22,7 @@ function Update-FocusTimer {
     param($State, [datetime]$Now = (Get-Date))
 
     $seconds = if ($State.Deadline) { [math]::Max(0, ($State.Deadline - $Now).TotalSeconds) }
-        else { [math]::Max(0, $State.Remaining - $State.Clock.Elapsed.TotalSeconds) }
+    else { [math]::Max(0, $State.Remaining - $State.Clock.Elapsed.TotalSeconds) }
     if ($State.Deadline) {
         $State.Remaining = $seconds
         $State.Toggle.Enabled = $seconds -gt 0
@@ -32,7 +32,7 @@ function Update-FocusTimer {
     }
     $rounded = [math]::Ceiling($seconds)
     $State.Countdown.Text = '{0:00}:{1:00}:{2:00}' -f [math]::Floor($rounded / 3600),
-        [math]::Floor(($rounded % 3600) / 60), ($rounded % 60)
+    [math]::Floor(($rounded % 3600) / 60), ($rounded % 60)
     if ($seconds -le 0 -and -not $State.CompletedNotified -and (-not $State.Deadline -or $State.Started)) {
         if ($State.Deadline) {
             $State.DurationSeconds = $State.ActiveSeconds
@@ -66,9 +66,8 @@ function Save-TimerCompletion {
         $State.Logged = $true
         $State.Retry.Visible = $false
         $State.Status.Text = if ($State.TaskPath) { 'Time is up. Completed focus block logged to CSV and the task file.' }
-            else { 'Time is up. Completed focus block logged to CSV (daily tasks disabled).' }
-    }
-    catch {
+        else { 'Time is up. Completed focus block logged to CSV (daily tasks disabled).' }
+    } catch {
         $State.Status.Text = "Time is up. Logging needs attention: $($_.Exception.Message)"
         $State.Retry.Visible = $true
     }
@@ -109,7 +108,7 @@ function Get-FocusTimerEndOptions {
         ([datetime]$_.Start).Date -eq $Now.Date
     } | Sort-Object { [datetime]$_.Start } | Select-Object -First 1
     return [pscustomobject]@{
-        Lunch = $lunch
+        Lunch       = $lunch
         DuringLunch = $Now -ge $lunch -and $Now -lt $lunch.AddHours(1)
         NextMeeting = $next
     }
@@ -135,19 +134,18 @@ function Start-FocusTimerCalendar {
     try {
         $State.CalendarRead = Start-CalendarRead -Date $Now.Date -UseResultFile
         $State.CalendarMessage = 'Reading today''s classic Outlook calendar in the background...'
-    }
-    catch { $State.CalendarMessage = "Meeting shortcuts unavailable: $($_.Exception.Message)" }
+    } catch { $State.CalendarMessage = "Meeting shortcuts unavailable: $($_.Exception.Message)" }
 }
 
 function Update-FocusTimerSchedule {
     param($State, [datetime]$Now = (Get-Date))
     if ($State.ScheduleStarted -and ($State.CalendarDate -ne $Now.Date -or
-        (-not $State.CalendarRead -and $Now -ge $State.CalendarNextRead))) {
+            (-not $State.CalendarRead -and $Now -ge $State.CalendarNextRead))) {
         Start-FocusTimerCalendar -State $State -Now $Now
     }
     $read = $State.CalendarRead
     if ($read -and ([IO.File]::Exists($read.ResultPath) -or $read.Process.WaitForExit(0) -or
-        $read.Clock.Elapsed.TotalSeconds -ge $read.TimeoutSeconds)) {
+            $read.Clock.Elapsed.TotalSeconds -ge $read.TimeoutSeconds)) {
         try {
             $meetings = @(Receive-CalendarRead -Read $read)
             foreach ($meeting in $meetings) {
@@ -157,20 +155,18 @@ function Update-FocusTimerSchedule {
             $State.Meetings = $meetings
             $State.CalendarLoaded = $true
             $State.CalendarMessage = "Calendar updated $($Now.ToString('HH:mm'))."
-        }
-        catch {
+        } catch {
             $State.Meetings = @()
             $State.CalendarLoaded = $false
             $State.CalendarMessage = "Meeting shortcuts unavailable: $($_.Exception.Message)"
-        }
-        finally { $State.CalendarRead = $null }
+        } finally { $State.CalendarRead = $null }
     }
     $options = Get-FocusTimerEndOptions -Meetings $State.Meetings -Now $Now
     $State.LunchEnd.Enabled = $Now -lt $options.Lunch
     $State.LunchEnd.Tag = $options.Lunch
     $State.LunchEnd.Text = if ($options.DuringLunch) { 'Lunch now (12:00-13:00)' }
-        elseif ($Now -ge $options.Lunch) { 'Lunch finished (12:00-13:00)' }
-        else { 'End at lunch (12:00)' }
+    elseif ($Now -ge $options.Lunch) { 'Lunch finished (12:00-13:00)' }
+    else { 'End at lunch (12:00)' }
     $State.MeetingEnd.Enabled = $null -ne $options.NextMeeting
     $State.MeetingEnd.Tag = if ($options.NextMeeting) { [datetime]$options.NextMeeting.Start } else { $null }
     $State.MeetingEnd.Text = if ($options.NextMeeting) {
@@ -248,110 +244,108 @@ function New-FocusTimerForm {
     $scheduleStatus = New-Object System.Windows.Forms.Label
     $scheduleStatus.SetBounds(10, 355, 420, 60)
     $form.Controls.AddRange(@($countdown, $status, $durationLabel, $duration, $applyDuration, $toggle, $reset, $retry,
-        $shortcutLabel, $lunchEnd, $refreshCalendar, $meetingEnd, $scheduleStatus))
+            $shortcutLabel, $lunchEnd, $refreshCalendar, $meetingEnd, $scheduleStatus))
 
     $state = [pscustomobject]@{
-        Clock = [Diagnostics.Stopwatch]::new()
-        Remaining = [double]($Minutes * 60)
-        DurationSeconds = [double]($Minutes * 60)
-        CustomMinutes = $Minutes
-        Deadline = $null
-        ActiveSeconds = 0.0
-        SegmentStarted = $null
-        Countdown = $countdown
-        Status = $status
-        Toggle = $toggle
-        Reset = $reset
-        Duration = $duration
-        ApplyDuration = $applyDuration
-        Retry = $retry
-        Form = $form
-        TaskPath = $TaskPath
-        LogEnabled = $EnableLogging
-        Logged = $false
+        Clock             = [Diagnostics.Stopwatch]::new()
+        Remaining         = [double]($Minutes * 60)
+        DurationSeconds   = [double]($Minutes * 60)
+        CustomMinutes     = $Minutes
+        Deadline          = $null
+        ActiveSeconds     = 0.0
+        SegmentStarted    = $null
+        Countdown         = $countdown
+        Status            = $status
+        Toggle            = $toggle
+        Reset             = $reset
+        Duration          = $duration
+        ApplyDuration     = $applyDuration
+        Retry             = $retry
+        Form              = $form
+        TaskPath          = $TaskPath
+        LogEnabled        = $EnableLogging
+        Logged            = $false
         CompletedNotified = $false
-        FlashOnExpiry = $FlashOnExpiry
-        SessionId = [guid]::NewGuid().ToString('N')
-        Started = $null
-        Completed = $null
+        FlashOnExpiry     = $FlashOnExpiry
+        SessionId         = [guid]::NewGuid().ToString('N')
+        Started           = $null
+        Completed         = $null
         LunchEnd = $lunchEnd; MeetingEnd = $meetingEnd; ScheduleStatus = $scheduleStatus
         RefreshCalendar = $refreshCalendar; ScheduleStarted = $false
         CalendarRead = $null; CalendarDate = $null; CalendarNextRead = [datetime]::MinValue
         CalendarLoaded = $false; CalendarMessage = 'Calendar loads when the timer opens.'; Meetings = @()
-        Pulse = [Windows.Forms.Timer]::new()
+        Pulse             = [Windows.Forms.Timer]::new()
     }
     $form.Tag = $state
     $toggle.Add_Click({
-        $now = Get-Date
-        if ($state.Deadline -and $now -ge $state.Deadline) {
-            Update-FocusTimer -State $state -Now $now
-            return
-        }
-        if ($state.Clock.IsRunning) {
-            if ($state.Deadline) {
-                $state.ActiveSeconds += [math]::Max(0, ($now - $state.SegmentStarted).TotalSeconds)
+            $now = Get-Date
+            if ($state.Deadline -and $now -ge $state.Deadline) {
+                Update-FocusTimer -State $state -Now $now
+                return
             }
-            else { $state.Remaining = [math]::Max(0, $state.Remaining - $state.Clock.Elapsed.TotalSeconds) }
-            $state.Clock.Reset()
-            $state.Toggle.Text = 'Start'
-            $state.Status.Text = if ($state.Deadline) { "Paused. End time stays $($state.Deadline.ToString('HH:mm'))." } else { 'Paused.' }
-        }
-        elseif ($state.Remaining -gt 0) {
-            if (-not $state.Started) { $state.Started = $now }
-            $state.SegmentStarted = $now
-            $state.Clock.Start()
-            $state.Toggle.Text = 'Pause'
-            $state.Status.Text = if ($state.Deadline) { "Focus time. Ends at $($state.Deadline.ToString('HH:mm')); pauses do not extend it." }
+            if ($state.Clock.IsRunning) {
+                if ($state.Deadline) {
+                    $state.ActiveSeconds += [math]::Max(0, ($now - $state.SegmentStarted).TotalSeconds)
+                } else { $state.Remaining = [math]::Max(0, $state.Remaining - $state.Clock.Elapsed.TotalSeconds) }
+                $state.Clock.Reset()
+                $state.Toggle.Text = 'Start'
+                $state.Status.Text = if ($state.Deadline) { "Paused. End time stays $($state.Deadline.ToString('HH:mm'))." } else { 'Paused.' }
+            } elseif ($state.Remaining -gt 0) {
+                if (-not $state.Started) { $state.Started = $now }
+                $state.SegmentStarted = $now
+                $state.Clock.Start()
+                $state.Toggle.Text = 'Pause'
+                $state.Status.Text = if ($state.Deadline) { "Focus time. Ends at $($state.Deadline.ToString('HH:mm')); pauses do not extend it." }
                 else { 'Focus time. You can pause at any time.' }
-        }
-        Update-FocusTimer -State $state
-    }.GetNewClosure())
+            }
+            Update-FocusTimer -State $state
+        }.GetNewClosure())
     $reset.Add_Click({
-        Reset-FocusTimer -State $state -Minutes $state.CustomMinutes
-    }.GetNewClosure())
+            Reset-FocusTimer -State $state -Minutes $state.CustomMinutes
+        }.GetNewClosure())
     $applyDuration.Add_Click({
-        Reset-FocusTimer -State $state -Minutes ([int]$state.Duration.Value)
-    }.GetNewClosure())
+            Reset-FocusTimer -State $state -Minutes ([int]$state.Duration.Value)
+        }.GetNewClosure())
     $retry.Add_Click({ Save-TimerCompletion -State $state }.GetNewClosure())
     $lunchEnd.Add_Click({
-        Update-FocusTimerSchedule -State $state
-        if ($state.LunchEnd.Enabled) { Set-FocusTimerDeadline -State $state -End $state.LunchEnd.Tag }
-    }.GetNewClosure())
+            Update-FocusTimerSchedule -State $state
+            if ($state.LunchEnd.Enabled) { Set-FocusTimerDeadline -State $state -End $state.LunchEnd.Tag }
+        }.GetNewClosure())
     $meetingEnd.Add_Click({
-        Update-FocusTimerSchedule -State $state
-        if ($state.MeetingEnd.Enabled) { Set-FocusTimerDeadline -State $state -End $state.MeetingEnd.Tag }
-    }.GetNewClosure())
+            Update-FocusTimerSchedule -State $state
+            if ($state.MeetingEnd.Enabled) { Set-FocusTimerDeadline -State $state -End $state.MeetingEnd.Tag }
+        }.GetNewClosure())
     $refreshCalendar.Add_Click({
-        Start-FocusTimerCalendar -State $state
-        Update-FocusTimerSchedule -State $state
-    }.GetNewClosure())
+            Start-FocusTimerCalendar -State $state
+            Update-FocusTimerSchedule -State $state
+        }.GetNewClosure())
     $state.Pulse.Interval = 250
     $state.Pulse.Add_Tick({
-        Update-FocusTimer -State $state
-        Update-FocusTimerSchedule -State $state
-    }.GetNewClosure())
+            Update-FocusTimer -State $state
+            Update-FocusTimerSchedule -State $state
+        }.GetNewClosure())
     $state.Pulse.Start()
     $form.Add_FormClosing({
-        param($sender, $eventArgs)
-        if ($state.CompletedNotified -and $state.LogEnabled -and -not $state.Logged) {
-            Save-TimerCompletion -State $state
-            if (-not $state.Logged) {
-                $answer = [Windows.Forms.MessageBox]::Show($sender,
-                    'Focus logging is incomplete. Close anyway? Check the local focus CSV before recovering the task-file entry.',
-                    'Unlogged focus block', 'YesNo', 'Warning', 'Button2')
-                $eventArgs.Cancel = ($answer -ne 'Yes')
+            param($sender, $eventArgs)
+            if ($state.CompletedNotified -and $state.LogEnabled -and -not $state.Logged) {
+                Save-TimerCompletion -State $state
+                if (-not $state.Logged) {
+                    $answer = [Windows.Forms.MessageBox]::Show($sender,
+                        'Focus logging is incomplete. Close anyway? Check the local focus CSV before recovering the task-file entry.',
+                        'Unlogged focus block', 'YesNo', 'Warning', 'Button2')
+                    $eventArgs.Cancel = ($answer -ne 'Yes')
+                }
             }
-        }
-    }.GetNewClosure())
+        }.GetNewClosure())
     $form.Add_Shown({
-        $state.ScheduleStarted = $true
-        Start-FocusTimerCalendar -State $state
-        Update-FocusTimerSchedule -State $state
-    }.GetNewClosure())
+            $state.ScheduleStarted = $true
+            Start-FocusTimerCalendar -State $state
+            Update-FocusTimerSchedule -State $state
+        }.GetNewClosure())
     $form.Add_FormClosed({
-        $state.Pulse.Stop(); $state.Pulse.Dispose()
-        Stop-CalendarRead -Read $state.CalendarRead
-    }.GetNewClosure())
+            $state.Pulse.Stop(); $state.Pulse.Dispose()
+            Stop-CalendarRead -Read $state.CalendarRead
+        }.GetNewClosure())
     Update-FocusTimer -State $state
     Update-FocusTimerSchedule -State $state
     return $form
@@ -408,18 +402,15 @@ function Update-DashboardSample {
             }
             if ($snapshots.Count -ne 1) { throw 'The performance sampler did not return one snapshot.' }
             Show-DashboardSnapshot -State $State -Snapshot $snapshots[0]
-        }
-        catch {
+        } catch {
             $State.Status.Text = 'Refresh failed. Any displayed readings are stale; retrying shortly.'
             $State.Errors.Text = $_.Exception.Message
-        }
-        finally {
+        } finally {
             $State.Worker.Dispose()
             $State.Worker = $null
             $State.NextSample = [datetime]::UtcNow.AddSeconds(3)
         }
-    }
-    elseif ([datetime]::UtcNow -ge $State.NextSample) {
+    } elseif ([datetime]::UtcNow -ge $State.NextSample) {
         Start-DashboardSample -State $State
     }
 }
@@ -450,8 +441,7 @@ function Update-DashboardWorkflow {
             if (@($maintenance | Where-Object Name -EQ Total).Count) { $maintenanceState = 'Maintenance finished.' }
             elseif ($progress.MaintenancePid -and (Get-Process -Id $progress.MaintenancePid -ErrorAction SilentlyContinue)) {
                 $maintenanceState = "Waiting for maintenance: $([int]($now - [datetime]$launch.Started).TotalSeconds)s elapsed; $($maintenance.Count) checks recorded."
-            }
-            else { $maintenanceState = 'Maintenance exited without a final result. Check its transcript; it may already be running in another window.' }
+            } else { $maintenanceState = 'Maintenance exited without a final result. Check its transcript; it may already be running in another window.' }
         }
         $issues = @(@($results) + @($maintenance) | Where-Object { $_.Status -in @('Failed', 'Warning') })
         $headline = if ($progress.Finished) {
@@ -461,7 +451,7 @@ function Update-DashboardWorkflow {
         $State.Workflow.ForeColor = if ($issues.Count) { [Drawing.Color]::Firebrick } else { [Drawing.Color]::DarkBlue }
         $State.WorkflowDetails.Text = (@($results) + @($maintenance) | ForEach-Object { "[$($_.Status)] $($_.Name): $($_.Message)" }) -join "`r`n"
         $State.TaskList.Text = if ((Get-WorkdayConfiguration).Steps.Tasks) { Get-WorkdayMorningTaskList }
-            else { 'Daily tasks are disabled for this profile.' }
+        else { 'Daily tasks are disabled for this profile.' }
         if ($progress.Finished -and ([datetime]$progress.Started).Date -eq $now.Date -and
             (Get-WorkdayConfiguration).Startup.AutoStartSummary -and -not $State.AutoSummaryStarted) {
             $State.AutoSummaryStarted = $true
@@ -473,8 +463,7 @@ function Update-DashboardWorkflow {
                 }
             }
         }
-    }
-    catch {
+    } catch {
         $State.Workflow.Text = "Progress unavailable: $($_.Exception.Message)"
         $State.Workflow.ForeColor = [Drawing.Color]::Firebrick
     }
@@ -540,36 +529,36 @@ function New-PerformanceDashboardForm {
     $form.Controls.AddRange(@($content, $workflow, $summary, $errors, $status))
 
     $state = [pscustomobject]@{
-        Summary = $summary
-        Grid = $grid
-        Errors = $errors
-        Status = $status
-        Workflow = $workflow
-        WorkflowDetails = $details
-        TaskList = $taskList
-        AI = $ai.Tag
+        Summary            = $summary
+        Grid               = $grid
+        Errors             = $errors
+        Status             = $status
+        Workflow           = $workflow
+        WorkflowDetails    = $details
+        TaskList           = $taskList
+        AI                 = $ai.Tag
         AutoSummaryStarted = $false
-        MetricsPath = "$PSScriptRoot\Workday-Metrics.ps1"
-        Worker = $null
-        Pending = $null
-        NextSample = [datetime]::MinValue
-        Pulse = [Windows.Forms.Timer]::new()
+        MetricsPath        = "$PSScriptRoot\Workday-Metrics.ps1"
+        Worker             = $null
+        Pending            = $null
+        NextSample         = [datetime]::MinValue
+        Pulse              = [Windows.Forms.Timer]::new()
     }
     $form.Tag = $state
     $state.Pulse.Interval = 1000
     $state.Pulse.Add_Tick({
-        Update-DashboardWorkflow -State $state
-        Update-WorkdaySummaryPanel -State $state.AI
-        Update-DashboardSample -State $state
-    }.GetNewClosure())
+            Update-DashboardWorkflow -State $state
+            Update-WorkdaySummaryPanel -State $state.AI
+            Update-DashboardSample -State $state
+        }.GetNewClosure())
     $form.Add_Shown({ $state.Pulse.Start(); Update-DashboardSample -State $state }.GetNewClosure())
     $form.Add_FormClosed({
-        $state.Pulse.Stop()
-        $state.Pulse.Dispose()
-        if ($state.Worker) { $state.Worker.Stop(); $state.Worker.Dispose() }
-        if ($state.Grid.DataSource) { $state.Grid.DataSource.Dispose() }
-        Stop-WorkdaySummaryWorker -State $state.AI
-    }.GetNewClosure())
+            $state.Pulse.Stop()
+            $state.Pulse.Dispose()
+            if ($state.Worker) { $state.Worker.Stop(); $state.Worker.Dispose() }
+            if ($state.Grid.DataSource) { $state.Grid.DataSource.Dispose() }
+            Stop-WorkdaySummaryWorker -State $state.AI
+        }.GetNewClosure())
     return $form
 }
 
@@ -591,21 +580,19 @@ if ($MyInvocation.InvocationName -ne '.') {
         } else { New-PerformanceDashboardForm }
         # A hidden PowerShell startup can also hide the form's first native show.
         $form.Add_Shown({
-            param($sender, $eventArgs)
-            [EverydayButton.Desktop]::RevealWindow($sender.Handle)
-        })
+                param($sender, $eventArgs)
+                [EverydayButton.Desktop]::RevealWindow($sender.Handle)
+            })
         try { [Windows.Forms.Application]::Run($form) }
         finally {
             $form.Dispose()
             [Windows.Forms.Application]::ExitThread()
         }
-    }
-    catch {
+    } catch {
         Write-Error $_ -ErrorAction Continue
         Add-Type -AssemblyName System.Windows.Forms
         [void][Windows.Forms.MessageBox]::Show($_.Exception.Message, "Everyday Button - $Mode failed")
         exit 1
-    }
-    finally { $mutex.Dispose() }
+    } finally { $mutex.Dispose() }
     exit 0
 }
