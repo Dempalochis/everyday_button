@@ -1,73 +1,89 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+## What this app does
 
-## What this is
-
-Everyday Button is a personal Windows desktop automation tool, written in PowerShell with small C# helpers. It has two entry points:
-
+Everyday Button is a personal Windows desktop automation tool, written in PowerShell with small C# helpers.
 - **Start of day** (`start-of-day.bat` → `Start-Workday.ps1`): opens and arranges apps, prepares the daily task file, and launches a dashboard, a focus timer and background maintenance.
-- **End of day** (`end-of-day.bat` → `End-Session.ps1`): a Windows Forms window that walks through closing apps, preparing the next workday and shutting down, with a separate confirmation for each step.
+- **End of day** (`end-of-day.bat` → `End-Session.ps1`): a Windows Forms window that closes apps, prepares the next workday and shuts down, with a separate confirmation for each step.
+- `README.md` is the detailed behaviour spec. `Next_Steps.md` is a roadmap of **unimplemented** sketches, not supported code.
 
-It targets **Windows PowerShell 5.1** (`%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe`), not just pwsh 7. Keep code 5.1-compatible: no `??`, no ternary, no `&&` pipeline chains. UI scripts must run with `-STA`.
+## Project structure
 
-`README.md` is the detailed behaviour spec. `Next_Steps.md` holds the roadmap and **unimplemented** sketches; it is not supported code. User-facing changes are recorded under `## Unreleased` in `CHANGELOG.md`.
+- `Start-Workday.ps1`, `End-Session.ps1`, `Workday-Tools.ps1` (`-Mode Timer|Dashboard`), `New-WorkdayDemo.ps1`: entry points.
+- `Workday-Config.ps1` ← `Workday-Core.ps1` ← `Workday-Planning` / `Workday-NextDay` / `Workday-Desktop` / `Workday-System` / `Workday-Intelligence` / `Workday-EndSession` ...: dot-sourced libraries.
+- `Workday-Maintenance.ps1`, `Workday-SummaryWorker.ps1`, `Workday-Calendar.ps1`: helper processes.
+- `Workday-Desktop.cs`, `Workday-Audio.cs`: C# compiled at runtime with `Add-Type -Path`. There is no build step.
+- `workday.config.psd1`: base config. `profiles\*.psd1`: partial overrides. `templates\daily-tasks.txt`: task-file template.
+- `tests\Workday.Tests.ps1`: the Pester runner. `tests\*.Checks.ps1`: standalone suites. `tests\Test-Helpers.ps1`: fixtures.
+- `.github\workflows\ci.yml`: lint and tests on `windows-latest`.
 
-## Commands
-
-Run from the repo root in Windows PowerShell.
+## Setup
 
 ```powershell
-# All tests (Pester 3.4 is installed; the runner launches each suite in its own powershell.exe -STA process)
-Invoke-Pester
+# Lint dependency, same version as CI (installs for pwsh 7; lint runs under pwsh)
+Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser
+```
+Pester 3.4.0 ships with Windows PowerShell. Nothing else is needed for tests.
 
-# One suite (each tests\*.Checks.ps1 is a standalone script that throws on failure, exit code != 0)
-powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\tests\Next-Day.Checks.ps1
+## Run
 
-# Optional live Ollama test (real local inference, synthetic data; not part of Invoke-Pester)
-powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\tests\Intelligence.Live.Checks.ps1
-
-# Run the app
+```powershell
 .\start-of-day.bat [-ConfigPath .\profiles\focus.psd1] [-Maintenance]
 .\end-of-day.bat   [-ConfigPath .\profiles\focus.psd1]
-powershell.exe -NoProfile -STA -File .\Workday-Tools.ps1 -Mode Timer|Dashboard
+powershell.exe -NoProfile -STA -File .\Workday-Tools.ps1 -Mode Timer      # or -Mode Dashboard
+.\New-WorkdayDemo.ps1   # fictional "yesterday" data and demo buttons under %LOCALAPPDATA%\EverydayButton\demo
+```
+- These act on the **real** desktop: they open and close apps, mute audio and write to the OneDrive planning folder. For a harmless run, pass `-ConfigPath` a profile written by `Write-IsolatedWorkdayProfile` (`tests\Test-Helpers.ps1`). It disables every step and puts data under `%TEMP%`.
+- `-Maintenance` can install Docker/Ollama updates. Don't use it for verification.
 
-# Fictional "yesterday" data and demo buttons under %LOCALAPPDATA%\EverydayButton\demo
-.\New-WorkdayDemo.ps1
+## Test
+
+```powershell
+Invoke-Pester                     # all suites; CI uses: Import-Module Pester -RequiredVersion 3.4.0; Invoke-Pester -Path .\tests -EnableExit
+powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\tests\Next-Day.Checks.ps1   # one suite; non-zero exit = failure
+
+# Optional live AI test, not in Invoke-Pester. Needs .\New-WorkdayDemo.ps1 first, and Ollama running with qwen2.5:7b-instruct (or pass -Model)
+powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File .\tests\Intelligence.Live.Checks.ps1
+```
+- The full run takes about 1 minute and works with Pester 3.4 (Windows PowerShell) and Pester 6 (pwsh 7).
+- The suite list in `tests\Workday.Tests.ps1` is hard-coded, so add every new `*.Checks.ps1` there. Each suite runs in its own `powershell.exe -STA`. UI/native suites share the real desktop, so never run suites in parallel.
+- Suites use local `Assert` / `Assert-Throws` instead of Pester syntax, and mock Outlook and Ollama. `New-WorkdayTestFixture` redirects OneDrive and the data root to temp via `EVERYDAY_BUTTON_TEST_ONEDRIVE` / `EVERYDAY_BUTTON_TEST_DATA`. Tests must never touch the real planning folder, apps or updates, or change audio.
+
+## Lint
+
+```powershell
+Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error     # CI fails on any error
+Invoke-ScriptAnalyzer -Path . -Recurse -Severity Warning   # reported only; about 350 existing warnings, don't add more
 ```
 
-There is no build step or linter. The `.cs` files are compiled at runtime with `Add-Type -Path`.
+## Code style
 
-The suite list in `tests\Workday.Tests.ps1` is hard-coded. A new `*.Checks.ps1` must be added there too. UI/native suites share the real desktop, so they must run sequentially.
+- Target **Windows PowerShell 5.1**: no `??`, no ternary, no `&&`/`||` chains, no pwsh-7-only cmdlets. UI scripts need `-STA`.
+- No modules: libraries are dot-sourced. Entry points wrap their main code in `if ($MyInvocation.InvocationName -ne '.') { ... }` so tests can dot-source them.
+- Formatting: `Invoke-Formatter -Settings .\PSScriptAnalyzerFormatting.psd1` (the shared copy of the OTBS preset: 4-space indent, `} catch {`, aligned hashtables). CI fails on unformatted `.ps1`/`.psm1` files. A PostToolUse hook (`.claude/hooks/format-ps.ps1`) formats `.ps1`/`.psm1` after every Edit/Write; it never fails the edit, writes only on change and keeps each file's encoding and line endings. To format by hand: `& .\.claude\hooks\format-ps.ps1 -Path <files>`. Files stay CRLF, ASCII or UTF-8 with BOM.
+- `git blame`: the one-time reformat is listed in `.git-blame-ignore-revs`. Run once per clone: `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
+- `$ErrorActionPreference = 'Stop'` at the top of entry points.
+- Startup steps are `@{ Key; Name; Action }` run through `Invoke-WorkdayStep`. Actions return `New-WorkdayActionResult` (Ready/Skipped/Warning/Failed). Extend that result stream; don't duplicate step logic.
+- Record user-facing changes under `## Unreleased` in `CHANGELOG.md`.
 
-## Architecture
+## Architecture notes
 
-**Libraries are dot-sourced; there are no modules.** Every script is either a library (functions only) or an entry point guarded by `if ($MyInvocation.InvocationName -ne '.') { ... }`. That guard lets tests and other scripts dot-source an entry point (for example `. .\Start-Workday.ps1`) to get its functions without running it. Keep new entry points to this pattern. The dependency chain is roughly:
+- **Strict config.** `Test-WorkdayConfigurationKeys` (`Workday-Config.ps1`) hard-codes every section and key, and an unknown or missing key throws. A new setting needs both that list and `workday.config.psd1`.
+- **Separate processes.** The timer, dashboard, maintenance, Ollama worker (JSON files via `-InputPath`/`-OutputPath`) and the Outlook calendar read each run in their own `powershell.exe`, guarded by a named mutex (`Get-WorkdayMutexName`, scoped per profile).
+- **Planning files** live at `%OneDriveCommercial%\Documents\3. PLANNING\<year>\YYYYMMDD - day tasks.txt`. `[ ]` items carry over; `[x]`/`[-]` don't. Preserve the `[meetings:start]`/`[meetings:end]`, `[backlog:reviewed]`, `[planned:yyyy-MM-dd]` and `[meeting:...]` markers.
+- **Local AI** (`Workday-Intelligence.ps1`) only calls `http://127.0.0.1:11434`. It never downloads models, rejects redirects and requires source review. Email bodies are opt-in.
 
-`Workday-Config` ← `Workday-Core` ← `Workday-Planning` / `Workday-Desktop` (+ `Workday-Desktop.cs`) ← `Start-Workday` / `End-Session` / `Workday-Tools`
+## Safety invariants (tested; don't weaken)
 
-**Configuration is strict.** `Workday-Config.ps1` loads `workday.config.psd1`, then deep-merges a profile (`profiles\*.psd1`, partial overrides) into it. `Test-WorkdayConfigurationKeys` holds a hard-coded list of every section and key, and any unknown or missing key throws. Adding a setting therefore means updating **both** that list and `workday.config.psd1`. Code reads settings with `Get-WorkdayConfiguration` after `Initialize-WorkdayConfiguration -Path`.
+- No elevation, no Windows Update installs, no forced closes. Windows are closed by close requests, one at a time. `shutdown /s` is sent without `/f`.
+- Processes are stopped only in the current user's session, verified by owner SID and PID. The procedure's own console, host and ancestry are protected.
+- Running apps are reused, not restarted. Docker/Ollama installs only happen with `-Maintenance`.
+- Task-file writes never silently overwrite. They detect files open in Notepad++, abort on changed sources and never modify source-day files.
 
-**Step engine.** Startup is an ordered list of `@{ Key; Name; Action }` in `Invoke-Workday`. Each step runs through `Invoke-WorkdayStep` (`Workday-Core.ps1`), which is gated by `Steps.<Key>` in the config. It records a structured result (Ready / Skipped / Warning / Failed, message, duration) to a CSV and a progress file under `%LOCALAPPDATA%\EverydayButton`. A failed step does not stop later steps. Actions return `New-WorkdayActionResult` to report Skipped or Warning. The console summary and the dashboard both consume the same results; extend that result stream rather than duplicating step logic.
+## Gotchas
 
-**Separate processes.** Long-running or UI pieces run in their own `powershell.exe` processes, each with a named mutex as a single-instance guard (`Get-WorkdayMutexName`, scoped per profile):
-- `Workday-Tools.ps1 -Mode Timer|Dashboard`: Windows Forms windows.
-- `Workday-Maintenance.ps1`: background update checks.
-- `Workday-SummaryWorker.ps1`: the Ollama helper. It talks to the UI through JSON files (`-InputPath` / `-OutputPath`).
-- `Workday-Calendar.ps1`: a bounded classic-Outlook COM read with a timeout.
-
-**Planning files** (`Workday-Planning.ps1`, `Workday-NextDay.ps1`) are plain-text daily task files under `%OneDriveCommercial%\Documents\3. PLANNING\<year>\YYYYMMDD - day tasks.txt`. Unfinished items (`[ ]`) carry over; `[x]` and `[-]` do not. The parser relies on markers such as `[meetings:start]`/`[meetings:end]`, `[backlog:reviewed]`, `[planned:yyyy-MM-dd]` and `[meeting:...]`, so preserve that format.
-
-**Local AI** (`Workday-Intelligence.ps1`) only talks to `http://127.0.0.1:11434`. It verifies that the model is installed, never downloads models, rejects redirects, and requires the user to review sources before generating. Email bodies are opt-in.
-
-## Safety invariants
-
-These are deliberate. The tests check them, and changes should not weaken them:
-- No elevation requests, no Windows Update installs, no forced closes. Closing uses window-close requests one at a time, and `shutdown /s` is sent without `/f`.
-- Stopping processes is limited to the current user's own session, verified by owner SID and PID. The procedure's own console, host and ancestry are protected.
-- Running apps are reused, not restarted. Docker and Ollama installs happen only in explicit `-Maintenance` mode.
-- Task-file writes never silently overwrite. They detect files open in Notepad++, abort on changed sources, and never modify source-day files.
-
-## Testing conventions
-
-`tests\Test-Helpers.ps1` provides `New-WorkdayTestFixture`. It redirects OneDrive and the data root to a temp folder through the `EVERYDAY_BUTTON_TEST_ONEDRIVE` / `EVERYDAY_BUTTON_TEST_DATA` environment variables. It also provides `Write-IsolatedWorkdayProfile`, which writes an all-steps-disabled profile for entry-point tests. Suites use local `Assert` / `Assert-Throws` helpers rather than Pester syntax, and mock Outlook and Ollama. Tests must never touch the real planning folder, audio, apps or updates.
+- **Audio device required.** `Workflow-Upgrade.Checks.ps1` reads the default playback volume through Core Audio (`Workday-Audio.cs`), read-only. If **no playback device exists**, it skips only that assertion: the COM error must be `E_NOTFOUND` (`0x80070490`). Every other error still fails. That covers hosted CI runners. There is no CI env-var check, and on a machine with audio the check must run.
+- **The skip is invisible.** It prints from the child process, and Pester discards that output, so Pester always reports `Skipped: 0`. To see it, run `tests\Workflow-Upgrade.Checks.ps1` directly.
+- **pwsh 7 → cmd → powershell.exe breaks module loading.** Launching a `.bat` (or `Start-Process powershell.exe`) from a pwsh 7 shell leaks pwsh 7's `PSModulePath`, and 5.1 then fails with `Import-PowerShellDataFile ... not recognized`. Claude's PowerShell tool is pwsh 7. Call `powershell.exe -File ...` directly, or clear the variable first: `$env:PSModulePath = $null`. Double-clicking and cmd are unaffected.
+- From PowerShell, `.bat` files need the `.\` prefix (`.\start-of-day.bat`), including inside `cmd /c`.
+- PSScriptAnalyzer installed from pwsh 7 isn't visible to Windows PowerShell 5.1. Run lint in pwsh, as CI does.
