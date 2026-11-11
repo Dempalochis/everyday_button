@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
+
+      - name: Lint (fail on errors, report warnings)
+        shell: pwsh
+        run: |
+          $warnings = Invoke-ScriptAnalyzer -Path . -Recurse -Severity Warning
+          "PSScriptAnalyzer warnings: $($warnings.Count)"
+          $errors = Invoke-ScriptAnalyzer -Path . -Recurse -Severity Error
+          if ($errors) {
+            $errors | Format-Table ScriptName, Line, RuleName, Message -AutoSize -Wrap | Out-String -Width 250
+            throw "PSScriptAnalyzer found $($errors.Count) error(s)."
+          }
+
+      # The project targets Windows PowerShell 5.1 with its inbox Pester 3.4;
+      # each suite runs in its own powershell.exe -STA process (tests\Workday.Tests.ps1).
+      - name: Tests (Pester 3.4, Windows PowerShell)
+        shell: powershell
+        run: |
+          Import-Module Pester -RequiredVersion 3.4.0 -Force
+          Invoke-Pester -Path .\tests -EnableExit
