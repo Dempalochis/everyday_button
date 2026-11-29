@@ -576,6 +576,7 @@ real Outlook permissions, Copilot app availability, or closing user terminals.
 | Symptom | What to check |
 | --- | --- |
 | Planning cannot start | Run a button with `-ChooseTaskFolder`. If the saved folder is missing, let OneDrive or Dropbox finish syncing (or reconnect the drive) first; it is never recreated automatically. A profile with its own `Planning.OneDriveVariable` needs that variable and folder to exist. |
+| A button fails with `Import-PowerShellDataFile ... not recognized` | Update to this version: the `.bat` buttons now clear PowerShell 7's `PSModulePath` before starting Windows PowerShell, so they work from cmd, Windows PowerShell and pwsh 7. Rerun `New-WorkdayDemo.ps1` to refresh the demo buttons. |
 | The timer says "CSV-only logging" | No task folder is saved on this PC yet, or it is missing. Run start-of-day once to choose it. |
 | Startup fails to open the assistant or music app | Choose the installed app in `local-settings.json` (`Apps.Assistant`, `Apps.Music`), or set it to `None`. |
 | Meetings are missing | Use classic Outlook; new Outlook has no COM access, so the meeting steps are Skipped. Its COM interface may take time to become ready; calendar access is bounded and failures are logged. An already-open task file is deliberately protected from header refresh. |

@@ -69,8 +69,15 @@ $files[$profile] = @"
 foreach ($name in @('start-of-day', 'end-of-day')) {
     $files[(Join-Path $root "$name-demo.bat")] = "@echo off`r`ncall `"$PSScriptRoot\$name.bat`" -ConfigPath `"$profile`"`r`n"
 }
+# The profile and buttons belong to this script, so they follow the current settings and launchers;
+# demo data (tasks, focus log, synthetic sources) is never overwritten.
+$generated = @($profile) + @(foreach ($name in @('start-of-day', 'end-of-day')) { Join-Path $root "$name-demo.bat" })
 foreach ($path in $files.Keys) {
-    if ([IO.File]::Exists($path)) { Write-Host "Preserved existing demo file: $path"; continue }
+    if ([IO.File]::Exists($path)) {
+        if ($path -notin $generated) { Write-Host "Preserved existing demo file: $path"; continue }
+        if ([IO.File]::ReadAllText($path) -ceq $files[$path]) { continue }
+        Write-Host "Updated demo file to match this version: $path"
+    }
     [IO.File]::WriteAllText($path, $files[$path], [Text.UTF8Encoding]::new($false))
 }
 Write-Host "Demo ready: $root"

@@ -106,3 +106,37 @@ foreach ($mode in @('Timer', 'Dashboard', 'EndOfDay')) {
         Remove-Item -LiteralPath $logFolder -Recurse -Force
     }
 }
+
+# The batch buttons must start Windows PowerShell with its own module path, even when launched from pwsh 7
+# through cmd (pwsh 7's PSModulePath would otherwise load PowerShell 7 modules into 5.1).
+foreach ($button in @('start-of-day.bat', 'end-of-day.bat')) {
+    $lines = @([IO.File]::ReadAllLines((Join-Path "$PSScriptRoot\.." $button)))
+    $clear = [array]::IndexOf($lines, 'set "PSModulePath="')
+    $launch = @(for ($index = 0; $index -lt $lines.Count; $index++) { if ($lines[$index] -like 'powershell.exe *') { $index } })
+    if ($clear -lt 0 -or $launch.Count -ne 1 -or $clear -gt $launch[0]) { throw "$button does not clear PSModulePath before starting Windows PowerShell." }
+}
+$pwsh = Get-Command pwsh.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $pwsh) {
+    Write-Host 'pwsh 7 is not installed; skipped the polluted-module-path launch check.'
+} else {
+    $launchRoot = Join-Path ([IO.Path]::GetTempPath()) ('EverydayButton-bat-' + [guid]::NewGuid().ToString('N'))
+    [void][IO.Directory]::CreateDirectory($launchRoot)
+    $savedLocal = $env:EVERYDAY_BUTTON_LOCAL_SETTINGS
+    try {
+        $env:EVERYDAY_BUTTON_LOCAL_SETTINGS = Join-Path $launchRoot 'local-settings.json'
+        Initialize-WorkdayConfiguration
+        $isolated = Join-Path $launchRoot 'isolated.psd1'
+        Write-IsolatedWorkdayProfile -Path $isolated -DataRootRelative ('EverydayButton-bat-data-' + [guid]::NewGuid().ToString('N'))
+        # Ask pwsh for its real home: on Store installs pwsh.exe on PATH is only an app alias.
+        $pwshModules = Join-Path (& $pwsh.Source -NoProfile -NoLogo -Command '$PSHOME') 'Modules'
+        if (-not [IO.Directory]::Exists($pwshModules)) { throw "pwsh 7 module folder not found: $pwshModules" }
+        $polluted = "$pwshModules;" + [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
+        $button = (Resolve-Path "$PSScriptRoot\..\start-of-day.bat").Path
+        $output = & $env:ComSpec /d /c "set `"PSModulePath=$polluted`" & `"$button`" -ConfigPath `"$isolated`" < nul" 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "start-of-day.bat failed with pwsh 7 modules on PSModulePath (exit $LASTEXITCODE): $($output -join ' ')" }
+        Write-Host 'start-of-day.bat launch with a pwsh 7 module path passed.'
+    } finally {
+        $env:EVERYDAY_BUTTON_LOCAL_SETTINGS = $savedLocal
+        Remove-Item -LiteralPath $launchRoot -Recurse -Force
+    }
+}
