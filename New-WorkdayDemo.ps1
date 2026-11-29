@@ -74,9 +74,11 @@ foreach ($name in @('start-of-day', 'end-of-day')) {
 $generated = @($profile) + @(foreach ($name in @('start-of-day', 'end-of-day')) { Join-Path $root "$name-demo.bat" })
 foreach ($path in $files.Keys) {
     if ([IO.File]::Exists($path)) {
-        if ($path -notin $generated) { Write-Host "Preserved existing demo file: $path"; continue }
-        if ([IO.File]::ReadAllText($path) -ceq $files[$path]) { continue }
-        Write-Host "Updated demo file to match this version: $path"
+        $keep = $path -notin $generated
+        if (-not $keep -and [IO.File]::ReadAllText($path) -ceq $files[$path]) { continue }
+        $note = if ($keep) { "Preserved existing demo file: $path" } else { "Updated demo file to match this version: $path" }
+        Write-Host $note
+        if ($keep) { continue }
     }
     [IO.File]::WriteAllText($path, $files[$path], [Text.UTF8Encoding]::new($false))
 }

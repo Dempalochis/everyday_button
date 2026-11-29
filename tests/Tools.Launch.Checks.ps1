@@ -117,7 +117,7 @@ foreach ($button in @('start-of-day.bat', 'end-of-day.bat')) {
 }
 $pwsh = Get-Command pwsh.exe -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $pwsh) {
-    Write-Host 'pwsh 7 is not installed; skipped the polluted-module-path launch check.'
+    Write-Output 'pwsh 7 is not installed; skipped the polluted-module-path launch check.'
 } else {
     $launchRoot = Join-Path ([IO.Path]::GetTempPath()) ('EverydayButton-bat-' + [guid]::NewGuid().ToString('N'))
     [void][IO.Directory]::CreateDirectory($launchRoot)
@@ -134,7 +134,7 @@ if (-not $pwsh) {
         $button = (Resolve-Path "$PSScriptRoot\..\start-of-day.bat").Path
         $output = & $env:ComSpec /d /c "set `"PSModulePath=$polluted`" & `"$button`" -ConfigPath `"$isolated`" < nul" 2>&1
         if ($LASTEXITCODE -ne 0) { throw "start-of-day.bat failed with pwsh 7 modules on PSModulePath (exit $LASTEXITCODE): $($output -join ' ')" }
-        Write-Host 'start-of-day.bat launch with a pwsh 7 module path passed.'
+        Write-Output 'start-of-day.bat launch with a pwsh 7 module path passed.'
     } finally {
         $env:EVERYDAY_BUTTON_LOCAL_SETTINGS = $savedLocal
         Remove-Item -LiteralPath $launchRoot -Recurse -Force
