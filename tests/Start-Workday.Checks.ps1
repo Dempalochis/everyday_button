@@ -287,7 +287,7 @@ try {
         function Get-Process {
             param($Name, $Id)
             if ($Name) {
-                Assert (($Name -join ',') -eq 'OUTLOOK,olk,firefox') 'Outlook (classic/new) and Firefox were not excluded from minimization.'
+                $script:keepNames = $Name -join ','
                 return @(@{ Id = 100001 }, @{ Id = 100002 })
             }
             return @{ ProcessName = 'github' }
@@ -297,8 +297,16 @@ try {
             Dashboard = @{ Process = @{ Id = 100004; HasExited = $false } }
         }
         $keep = @(Get-WorkdayKeepVisibleProcessIds)
+        Assert ($script:keepNames -eq 'OUTLOOK,olk,firefox') 'Outlook (classic/new) and Firefox were not excluded from minimization.'
         Assert ($keep -contains 100001 -and $keep -contains 100002 -and $keep -contains 100004) 'Apps or the progress dashboard would be minimized.'
         Assert ($keep -notcontains 100003) 'The focus timer was incorrectly exempted from minimization.'
+        $config = Get-WorkdayConfiguration
+        try {
+            $config.Apps.Music = 'SpotifyApp'
+            $config.Apps.Assistant = 'Claude'
+            $null = Get-WorkdayKeepVisibleProcessIds
+            Assert ($script:keepNames -eq 'OUTLOOK,olk,Spotify') 'The Spotify app was not kept visible.'
+        } finally { $config.Apps.Music = 'FirefoxWeb'; $config.Apps.Assistant = 'Copilot' }
         $script:WorkdayToolProcesses = @{}
     }
 
@@ -314,10 +322,13 @@ try {
         function Get-WorkdayHealth { $script:calls.Add('health') }
         function Start-WorkdayDocker { $script:calls.Add('docker') }
         function Start-WorkdayOllama { $script:calls.Add('ollama') }
-        function Open-WorkdayCopilotApp { $script:calls.Add('copilot-app') }
-        function Start-WorkdayOutlook { $script:calls.Add('outlook') }
+        function Open-WorkdayAssistant { $script:calls.Add('copilot-app') }
+        $script:classicOutlook = $true
+        $script:outlookFails = $false
+        function Test-ClassicOutlookInstalled { return $script:classicOutlook }
+        function Start-WorkdayOutlook { $script:calls.Add('outlook'); if ($script:outlookFails) { throw 'Mock launch failure' } }
         function Start-WorkdayPyCharm { $script:calls.Add('pycharm') }
-        function Start-WorkdayFirefox { $script:calls.Add('firefox') }
+        function Open-WorkdayMusic { $script:calls.Add('firefox') }
         function Open-PlanningFolder { $script:calls.Add('explorer') }
         function New-DailyTaskFile { return 'C:\Mock\20261110 - day tasks.txt' }
         function Open-DailyTaskFile { $script:calls.Add('notepad') }
@@ -343,9 +354,126 @@ try {
         Assert (($script:calls -join ',') -eq $expected.Replace(',layout:0,layout:1,layout:2', '')) 'Disabled layout still repositioned windows.'
         (Get-WorkdayConfiguration).Steps.Layout = $true
         $script:calls.Clear()
-        function Start-WorkdayOutlook { $script:calls.Add('outlook'); throw 'Mock launch failure' }
+        $script:outlookFails = $true
         Assert ((Invoke-Workday) -eq 1) 'Failed workflow returned success.'
         Assert (($script:calls -join ',') -eq $expected) 'Workflow stopped after an error.'
+
+        # Without classic Outlook, both meeting steps are skipped (no helper, header untouched) and startup succeeds.
+        $script:outlookFails = $false
+        $script:classicOutlook = $false
+        $script:calls.Clear()
+        Assert ((Invoke-Workday) -eq 0) 'A PC without classic Outlook failed startup.'
+        Assert (($script:calls -join ',') -eq $expected.Replace('outlook,calendar,', 'outlook,').Replace(',meetings', '')) 'Meeting steps ran without classic Outlook.'
+    }
+
+    & {
+        # Assistant choice: Claude (Store app), Copilot, or None.
+        $config = Get-WorkdayConfiguration
+        $script:launches = [Collections.Generic.List[string]]::new()
+        function Start-Process {
+            param($FilePath, $ArgumentList, [switch]$PassThru)
+            $script:launches.Add("$FilePath $ArgumentList".Trim())
+            if ($PassThru) { $p = [pscustomobject]@{}; $p | Add-Member ScriptMethod Dispose {}; return $p }
+        }
+        function Get-AppWindow { if ($script:window) { return @{ Handle = 1 } } }
+        function Get-WorkdayStartAppId { return $script:startAppId }
+        function Invoke-WorkdayStartApp { param($AppId); $script:launches.Add("shell:$AppId") }
+        $previous = $env:LOCALAPPDATA
+        $env:LOCALAPPDATA = Join-Path $fixture.Root 'assistant-local'
+        try {
+            $config.Apps.Assistant = 'Claude'
+            Assert ((Get-WorkdayAppLabel -Role Assistant) -eq 'Claude desktop app') 'Claude label was wrong.'
+            $script:startAppId = 'Claude_test!Claude'
+            $result = Open-WorkdayAssistant
+            Assert ($result.Status -eq 'Ready' -and $script:launches[-1] -eq 'shell:Claude_test!Claude') 'Store Claude was not started through the shell.'
+            $app = Join-Path $env:LOCALAPPDATA 'AnthropicClaude\claude.exe'
+            [void][IO.Directory]::CreateDirectory((Split-Path $app))
+            [IO.File]::WriteAllText($app, '')
+            $null = Open-WorkdayAssistant
+            Assert ($script:launches[-1] -eq $app) 'Installed Claude was not preferred.'
+            [IO.File]::Delete($app)
+            $script:window = $true
+            $count = $script:launches.Count
+            Assert ((Open-WorkdayAssistant).Status -eq 'Skipped' -and $script:launches.Count -eq $count) 'An open Claude window was relaunched.'
+            $script:window = $false
+            $script:startAppId = $null
+            Assert-Throws { Open-WorkdayAssistant } '*Claude desktop app was not found*'
+            $choice = Get-WorkdayAppChoice -Role Assistant
+            Assert (($choice.ProcessNames -join ',') -eq 'claude' -and $choice.Title -eq 'Claude') 'Claude layout target was wrong.'
+            $config.Apps.Assistant = 'None'
+            Assert ((Open-WorkdayAssistant).Status -eq 'Skipped') 'Assistant None still launched an app.'
+            Assert ($null -eq (Get-WorkdayAppChoice -Role Assistant)) 'Assistant None still had a layout target.'
+            $config.Apps.Assistant = 'Copilot'
+            Assert-Throws { Open-WorkdayAssistant } '*Copilot desktop app was not found*'
+        } finally { $env:LOCALAPPDATA = $previous; $config.Apps.Assistant = 'Copilot' }
+
+        # Music choice: Spotify desktop app opens the playlist through its spotify: link.
+        Assert ((Get-SpotifyAppUri -Url 'https://open.spotify.com/playlist/0W4Y0neZ8rOss8fPzGr317?si=abc') -eq 'spotify:playlist:0W4Y0neZ8rOss8fPzGr317') 'Playlist link was not converted.'
+        Assert ((Get-SpotifyAppUri -Url 'https://open.spotify.com/intl-de/album/1A2b3C') -eq 'spotify:album:1A2b3C') 'Localized link was not converted.'
+        Assert-Throws { Get-SpotifyAppUri -Url 'https://example.test/playlist/abc' } '*open.spotify.com*'
+        $script:spotifyInstalled = $true
+        function Test-SpotifyAppInstalled { return $script:spotifyInstalled }
+        function Get-AppExecutable { param($Name); return "C:\Mock Apps\$Name" }
+        try {
+            $config.Apps.Music = 'SpotifyApp'
+            $result = Open-WorkdayMusic
+            Assert ($result.Status -eq 'Ready' -and $script:launches[-1] -eq 'spotify:playlist:0W4Y0neZ8rOss8fPzGr317') 'Spotify app did not open the playlist.'
+            Assert ((Get-WorkdayAppLabel -Role Music) -eq 'Spotify desktop app') 'Spotify label was wrong.'
+            $script:spotifyInstalled = $false
+            Assert-Throws { Open-WorkdayMusic } '*Spotify desktop app is not installed*'
+            $config.Apps.Music = 'FirefoxWeb'
+            $null = Open-WorkdayMusic
+            Assert ($script:launches[-1] -like 'C:\Mock Apps\firefox.exe -new-tab "https://open.spotify.com/*') 'Firefox web player was not used.'
+            $config.Apps.Music = 'None'
+            Assert ((Open-WorkdayMusic).Status -eq 'Skipped') 'Music None still launched an app.'
+        } finally { $config.Apps.Music = 'FirefoxWeb' }
+    }
+
+    & {
+        # Outlook: classic is preferred; otherwise new Outlook is started; neither is an error.
+        function Test-AppRunning { return $false }
+        function Get-AppExecutable { throw 'OUTLOOK.EXE was not found' }
+        function Get-WorkdayStartAppId { param($Pattern); if ($Pattern -like 'Microsoft.OutlookForWindows*') { return $script:olkId } }
+        function Invoke-WorkdayStartApp { param($AppId); $script:outlookLaunch = $AppId }
+        $script:olkId = 'Microsoft.OutlookForWindows_test!Microsoft.OutlookforWindows'
+        $result = Start-WorkdayOutlook
+        Assert ($script:outlookLaunch -eq $script:olkId) 'New Outlook was not started.'
+        Assert ($result.Message -like '*New Outlook*meetings and mail selection are unavailable*') 'Missing classic Outlook was not explained.'
+        $script:olkId = $null
+        Assert-Throws { Start-WorkdayOutlook } '*Neither classic Outlook*nor new Outlook*'
+    }
+
+    & {
+        # This PC's local-settings.json sits between the base config and a -ConfigPath profile.
+        $local = $env:EVERYDAY_BUTTON_LOCAL_SETTINGS
+        $profilePath = Join-Path $fixture.Root 'assistant-profile.psd1'
+        try {
+            Initialize-WorkdayConfiguration
+            Assert ((Get-WorkdayConfiguration).Apps.Assistant -eq 'Copilot' -and -not (Get-WorkdayConfiguration).Runtime.LocalSettingsPath) 'Missing local settings changed the defaults.'
+            [IO.File]::WriteAllText($local, '{ "Apps": { "Assistant": "Claude", "Music": "SpotifyApp", "DockerTimeoutSeconds": 90 } }')
+            Initialize-WorkdayConfiguration
+            $config = Get-WorkdayConfiguration
+            Assert ($config.Apps.Assistant -eq 'Claude' -and $config.Apps.Music -eq 'SpotifyApp') 'Local settings were not applied.'
+            Assert ($config.Apps.DockerTimeoutSeconds -is [int] -and $config.Apps.DockerTimeoutSeconds -eq 90) 'JSON numbers were not read as integers.'
+            Assert ($config.Runtime.LocalSettingsPath -eq $local) 'The applied local settings file was not recorded.'
+            [IO.File]::WriteAllText($profilePath, "@{ Name = 'assistant-test'; Apps = @{ Assistant = 'None' } }")
+            Initialize-WorkdayConfiguration -Path $profilePath
+            $config = Get-WorkdayConfiguration
+            Assert ($config.Apps.Assistant -eq 'None' -and $config.Apps.Music -eq 'SpotifyApp') 'A profile did not win over local settings.'
+            [IO.File]::WriteAllText($local, '{ "Apps": { "Assistant": "Claude", }')
+            Assert-Throws { Initialize-WorkdayConfiguration } '*not valid JSON*'
+            [IO.File]::WriteAllText($local, '{ "Apps": { "Asistant": "Claude" } }')
+            Assert-Throws { Initialize-WorkdayConfiguration } '*Unknown configuration setting: Apps.Asistant*local-settings.json*'
+            [IO.File]::WriteAllText($local, '{ "Apps": { "Music": "Spotify" } }')
+            Assert-Throws { Initialize-WorkdayConfiguration } '*Apps.Music must be FirefoxWeb, SpotifyApp, or None*'
+            [IO.File]::WriteAllText($local, '{ "Name": "other" }')
+            Assert-Throws { Initialize-WorkdayConfiguration } '*must not set Name*'
+            [IO.File]::WriteAllText($local, '[1, 2]')
+            Assert-Throws { Initialize-WorkdayConfiguration } '*one JSON object*'
+        } finally {
+            if ([IO.File]::Exists($local)) { [IO.File]::Delete($local) }
+            Initialize-WorkdayConfiguration
+        }
     }
 } finally { Remove-WorkdayTestFixture -Fixture $fixture }
 

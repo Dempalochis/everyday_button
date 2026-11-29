@@ -1,3 +1,8 @@
+function Test-ClassicOutlookInstalled {
+    # Only classic Outlook registers the Outlook.Application COM class; new Outlook (olk.exe) has no COM.
+    return [bool](Test-Path -LiteralPath 'Registry::HKEY_CLASSES_ROOT\Outlook.Application\CLSID')
+}
+
 function Get-ActiveOutlookApplication {
     return [Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application')
 }
@@ -12,6 +17,9 @@ function Wait-ClassicOutlookApplication {
             while ($failure.InnerException) { $failure = $failure.InnerException }
             if ($failure.HResult -ne -2147221021) { throw }
             if (-not (Get-Process -Name OUTLOOK -ErrorAction SilentlyContinue)) {
+                if (-not (Test-ClassicOutlookInstalled)) {
+                    throw 'Classic Outlook is not installed on this PC; new Outlook has no COM access, so calendar and mail cannot be read.'
+                }
                 throw 'Classic Outlook is not running; new Outlook does not support calendar COM access.'
             }
             if ($clock.Elapsed.TotalSeconds -ge $TimeoutSeconds) {

@@ -152,7 +152,10 @@ try {
             throw [Runtime.InteropServices.COMException]::new('Not running', -2147221021)
         }
         function Get-Process { return $null }
+        function Test-ClassicOutlookInstalled { return $true }
         Assert-Throws { Wait-ClassicOutlookApplication } '*Classic Outlook is not running*'
+        function Test-ClassicOutlookInstalled { return $false }
+        Assert-Throws { Wait-ClassicOutlookApplication } '*Classic Outlook is not installed*'
     }
 
     $config.Logging.Transcript = $true

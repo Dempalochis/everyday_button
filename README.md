@@ -20,16 +20,16 @@ Implemented as of November 2026:
 
 | Area | Available now |
 | --- | --- |
-| Morning workspace | Outlook, Firefox/Spotify, Notepad++, Explorer, PyCharm welcome screen, Docker Desktop, Ollama, and the GitHub Copilot desktop app; reuse running apps where appropriate. |
+| Morning workspace | Outlook (classic or new), a music app (Spotify in Firefox or the Spotify desktop app), Notepad++, Explorer, PyCharm welcome screen, Docker Desktop, Ollama, and an assistant app (GitHub Copilot or Claude desktop); reuse running apps where appropriate. |
 | Daily planning | Year-safe OneDrive folders, task templates, unfinished-task carry-over, and classic Outlook meeting times/subjects. |
 | Focus | Configurable paused timer, visible expiry alert, durable focus-session CSV, and task-file entries with retry protection. |
-| Desktop | Volume-preserving mute, three side-by-side columns for Outlook/Firefox/Copilot, and minimization of other apps. |
+| Desktop | Volume-preserving mute, three side-by-side columns for Outlook/music/assistant, and minimization of other apps. |
 | System visibility | Non-admin CPU/GPU/RAM/disk/process dashboard, live startup/waiting time, finished/error details, separate maintenance status, and free-space/uptime/pending-reboot reporting. |
 | Maintenance | Background weekly app-version checks/Copilot updates, daily Windows/Defender checks, and explicit Docker/Ollama installation mode. |
 | End of day | Numbered steps, saved-task/focus summary, confirmed next-weekday preparation, graceful app-close queue, separately confirmed terminal/tray-app closure, background-tool stops, and shutdown. |
 | Local AI | Reviewed morning briefs and end-of-day reflections from calendar/tasks and opt-in selected Outlook emails; installed local-model guards and bounded background inference. |
-| Demo and testing | Isolated yesterday fixtures/buttons, ten Pester check suites, and an optional live synthetic Ollama test. |
-| Foundation | PSD1 settings and Focus profile, structured results, per-step/total timings, transcripts, and duplicate-run guards with profile-specific timer/dashboard/end-session instances. |
+| Demo and testing | Isolated yesterday fixtures/buttons, eleven Pester check suites, and an optional live synthetic Ollama test. |
+| Foundation | PSD1 settings, per-PC `local-settings.json` and Focus profile, structured results, per-step/total timings, transcripts, and duplicate-run guards with profile-specific timer/dashboard/end-session instances. |
 
 The workflow is local automation, not an always-on service. It does not install
 Windows updates, force-close document apps, or download Ollama models. AI summaries
@@ -70,22 +70,25 @@ The button:
 1. Opens the performance dashboard immediately.
 2. Opens Outlook, then starts reading today's classic Outlook calendar in the
    background (up to `Planning.CalendarTimeoutSeconds`, default 60 s) so Outlook
-   has time to register its COM interface while the other steps run.
-3. Opens Firefox, prepares today's tasks, and opens the planning folder and
+   has time to register its COM interface while the other steps run. Classic
+   Outlook is preferred; if only new Outlook is installed, new Outlook opens and
+   the meeting steps are reported as Skipped (new Outlook has no COM access).
+3. Opens the playlist in the chosen music app (`Apps.Music`, step `Steps.Music`),
+   prepares today's tasks, and opens the planning folder and
    PyCharm welcome screen, reusing running apps.
 4. Mutes default playback devices without changing their volume levels.
 5. Opens the paused focus timer. The non-admin dashboard shows the active
    startup step, elapsed/waiting seconds, results and errors throughout startup.
 6. Shows free system-disk space, uptime, and standard pending-reboot flags.
-7. Starts Docker Desktop and Ollama if stopped, then opens the GitHub Copilot
-   desktop app by launching its installed executable without arguments (`Steps.CopilotApp`).
-   This is the desktop app, not an automatic CLI session or resume launcher.
+7. Starts Docker Desktop and Ollama if stopped, then opens the chosen assistant
+   desktop app (`Apps.Assistant`: GitHub Copilot or Claude; step `Steps.Assistant`)
+   without arguments. This is the desktop app, not an automatic CLI session or resume launcher.
 8. Launches maintenance in a separate minimized process.
 9. Writes the meeting header and opens the task file in Notepad++.
-10. Positions Outlook left, Firefox middle, and GitHub Copilot right, each using
+10. Positions Outlook left, the music app middle, and the assistant app right, each using
     one third of the captured monitor's usable width and its full usable height.
     Minimizes other app windows, including PyCharm, the task editor and timer, except
-    Outlook, Firefox and GitHub Copilot (`Startup.MinimizeWindows`).
+    Outlook, the music app and the assistant app (`Startup.MinimizeWindows`).
     The progress console and dashboard remain visible.
 11. Displays step statuses, elapsed time, and a daily productivity tip, then
     shows a spinner while background maintenance finishes and prints its
@@ -106,10 +109,40 @@ button remains available for retries. Each dashboard starts this automatically o
 once, not on every refresh. See **Local Ollama summaries** below.
 Progress-file updates retry briefly while the dashboard reads the file and
 only warn if they still fail, so they cannot abort startup.
-Copilot startup reuses an existing desktop window; otherwise it launches
-`%LOCALAPPDATA%\Programs\GitHub Copilot\github.exe` directly and continues immediately.
-It does not run `copilot app` (which opens the current directory as a session),
-create a session, or wait for the window, sign-in, or model loading.
+Assistant startup reuses an existing desktop window; otherwise it launches the app
+and continues immediately, without waiting for the window, sign-in, or model loading:
+- `Copilot`: `%LOCALAPPDATA%\Programs\GitHub Copilot\github.exe`. It does not run
+  `copilot app` (which opens the current directory as a session) or create a session.
+- `Claude`: `%LOCALAPPDATA%\AnthropicClaude\claude.exe` if present, otherwise the
+  Microsoft Store Claude app through its Start-menu entry.
+- `None`: the step and its layout slot are skipped.
+
+Music startup follows `Apps.Music`:
+- `FirefoxWeb` (default): opens `Apps.PlaylistUrl` in a new Firefox tab.
+- `SpotifyApp`: converts the `open.spotify.com` link to a `spotify:` link and opens
+  it in the Spotify desktop app (Store or standalone), starting the app if needed.
+- `None`: the step and its layout slot are skipped.
+
+### This PC's settings (`local-settings.json`)
+
+Settings that differ between PCs go in
+`%LOCALAPPDATA%\EverydayButton\local-settings.json`, outside the project folder.
+It is plain JSON with the same sections and keys as `workday.config.psd1`, and
+only the keys you want to change. For example:
+
+```json
+{
+  "Apps": {
+    "Assistant": "Claude",
+    "Music": "SpotifyApp"
+  }
+}
+```
+
+Precedence: `workday.config.psd1` < `local-settings.json` < a profile passed with
+`-ConfigPath`. Unknown keys, invalid values or invalid JSON stop the button with
+the file's path in the error; `Name` cannot be set here. The welcome message shows
+the settings file when one was applied. Delete the file to return to the defaults.
 
 Normal startup **does not install Docker Desktop or Ollama updates**. Background
 version checks are weekly by default. Installation is a separate, explicit action:
@@ -125,7 +158,8 @@ update. The script does not force installation, request a reboot, or stop apps
 to make installation possible. Package/source agreements are accepted; packages
 not managed by WinGet may require manual updating.
 
-Firefox opening a new tab, opening today's task file, and minimizing other app
+The music app opening the playlist (a new Firefox tab, or the Spotify app
+navigating to it), opening today's task file, and minimizing other app
 windows are intentional exceptions to leaving running apps unchanged. The
 playlist opens without automatically starting playback.
 
@@ -185,7 +219,8 @@ Template placeholders are `{{date}}`, `{{weekday}}`, `{{profile}}`, and `{{openT
 
 The managed `[meetings:start]` / `[meetings:end]` header contains today's times
 and subjects from the default **classic Outlook** calendar. This is local COM
-access, not a Microsoft Graph connection. New Outlook does not support it.
+access, not a Microsoft Graph connection. New Outlook does not support it: on a
+PC with only new Outlook, the header is left unchanged and the step is Skipped.
 Calendar failures are warnings and do not prevent task access. Subjects are
 stored in the planning file, including its OneDrive synchronization; disable
 `Planning.IncludeMeetingSubjects` or calendar integration if inappropriate.
@@ -195,12 +230,13 @@ An already open task file is recognized by its active Notepad++ window title;
 a file in an inactive Notepad++ tab may be opened or selected again.
 
 With `Steps.Layout` enabled (default), startup captures the monitor under the mouse
-before opening apps (`Layout.Monitor`) and places Outlook, Firefox and Copilot in
-three full-height columns, left to right. `Layout.Slots` defines these placements;
-the Copilot slot uses `App = 'CopilotApp'`. Disable `Steps.Layout` to leave sizes
+before opening apps (`Layout.Monitor`) and places Outlook, the music app and the
+assistant app in three full-height columns, left to right. `Layout.Slots` defines
+these placements; the `Music` and `Assistant` slots need no `ProcessNames`, because
+they follow `Apps.Music` and `Apps.Assistant`. Disable `Steps.Layout` to leave sizes
 and positions unchanged. The Focus profile disables layout.
-`Startup.MinimizeWindows` minimizes other apps while leaving Outlook, Firefox,
-GitHub Copilot and the procedure's progress windows alone. Layout restores its
+`Startup.MinimizeWindows` minimizes other apps while leaving Outlook, the music app,
+the assistant app and the procedure's progress windows alone. Layout restores its
 three target windows when necessary; PyCharm and the task editor are not positioned.
 
 Tips rotate through a small built-in collection by calendar date, requiring no
@@ -234,8 +270,11 @@ folder, not in Git. Logging settings are configurable, including transcripts.
   `docker desktop start --timeout`.
 - Ollama installed, with `ollama` on PATH. The standard Windows app is preferred;
   otherwise the button starts `ollama serve`.
-- Firefox and classic Outlook installed. An already running new Outlook window
-  is also reused; launching a stopped Outlook currently uses classic Outlook.
+- Classic Outlook for meetings and mail selection. With only new Outlook installed,
+  startup opens new Outlook and skips the calendar steps.
+- Firefox (`Apps.Music = 'FirefoxWeb'`) or the Spotify desktop app (`'SpotifyApp'`).
+- The GitHub Copilot desktop app (`Apps.Assistant = 'Copilot'`) or the Claude
+  desktop app (`'Claude'`).
 - Notepad++ installed and discoverable on PATH or in Windows App Paths.
 - PyCharm installed, with `pycharm64.exe` on PATH or in Windows App Paths. The
   button also checks `C:\Program Files\JetBrains\PyCharm\bin` and
@@ -515,7 +554,8 @@ real Outlook permissions, Copilot app availability, or closing user terminals.
 | Symptom | What to check |
 | --- | --- |
 | Planning cannot start | Confirm the configured OneDrive environment variable and its root folder exist. Year subfolders are created automatically. |
-| Meetings are missing | Use classic Outlook. Its COM interface may take time to become ready; calendar access is bounded and failures are logged. An already-open task file is deliberately protected from header refresh. |
+| Startup fails to open the assistant or music app | Choose the installed app in `local-settings.json` (`Apps.Assistant`, `Apps.Music`), or set it to `None`. |
+| Meetings are missing | Use classic Outlook; new Outlook has no COM access, so the meeting steps are Skipped. Its COM interface may take time to become ready; calendar access is bounded and failures are logged. An already-open task file is deliberately protected from header refresh. |
 | A window will not fit | Check the selected monitor, app minimum size, and DPI compatibility. Try a two-column profile or another monitor; placement errors include actual bounds. |
 | Maintenance did not install Docker/Ollama | Normal startup only checks versions. Use explicit Maintenance mode with those apps fully stopped, and inspect its separate log. |
 | Focus entry is missing from the task file | Preserve unsaved editor changes, inspect `focus-sessions.csv`, and use Retry logging if offered. The CSV remains the durable record. |

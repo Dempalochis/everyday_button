@@ -196,11 +196,14 @@ function Invoke-Workday {
                     if (-not $settings.Steps.Tasks -or -not $settings.Planning.IncludeMeetings) {
                         return (New-WorkdayActionResult -Status Skipped -Message 'Calendar integration or task files are disabled.')
                     }
+                    if (-not (Test-ClassicOutlookInstalled)) {
+                        return (New-WorkdayActionResult -Status Skipped -Message 'Meetings unavailable: classic Outlook is not installed, and new Outlook has no COM access.')
+                    }
                     $script:CalendarRead = Start-CalendarRead -Date $script:WorkdayDate
                     New-WorkdayActionResult -Message 'Reading the classic Outlook calendar while other apps start.'
                 } 
             }
-            @{ Key = 'Firefox'; Name = 'Open Spotify in Firefox'; Action = { Start-WorkdayFirefox } }
+            @{ Key = 'Music'; Name = "Open $(Get-WorkdayAppLabel -Role Music)"; Action = { Open-WorkdayMusic } }
             @{ Key = 'Tasks'; Name = 'Prepare daily tasks'; Action = { $script:TaskFile = New-DailyTaskFile -Date $script:WorkdayDate } }
             @{ Key = 'PlanningFolder'; Name = 'Open planning folder'; Action = { Open-PlanningFolder -Date $script:WorkdayDate } }
             @{ Key = 'PyCharm'; Name = 'Open PyCharm welcome screen'; Action = { Start-WorkdayPyCharm } }
@@ -209,10 +212,13 @@ function Invoke-Workday {
             @{ Key = 'Health'; Name = 'Read-only system health'; Action = { Get-WorkdayHealth } }
             @{ Key = 'Docker'; Name = 'Start Docker Desktop'; Action = { Start-WorkdayDocker } }
             @{ Key = 'Ollama'; Name = 'Start Ollama'; Action = { Start-WorkdayOllama } }
-            @{ Key = 'CopilotApp'; Name = 'Open Copilot desktop app'; Action = { Open-WorkdayCopilotApp } }
+            @{ Key = 'Assistant'; Name = "Open $(Get-WorkdayAppLabel -Role Assistant)"; Action = { Open-WorkdayAssistant } }
             @{ Key = 'Maintenance'; Name = 'Launch background maintenance'; Action = { Start-WorkdayTool -Mode Updates } }
             @{ Key = 'Meetings'; Name = 'Refresh meeting header'; Action = {
                     if (-not $script:TaskFile) { return (New-WorkdayActionResult -Status Skipped -Message 'No task file was prepared.') }
+                    if (-not $script:CalendarRead -and -not (Test-ClassicOutlookInstalled)) {
+                        return (New-WorkdayActionResult -Status Skipped -Message 'Meeting header left unchanged: classic Outlook is not installed.')
+                    }
                     Update-DailyMeetings -Path $script:TaskFile -Date $script:WorkdayDate -Read $script:CalendarRead
                     $script:CalendarRead = $null
                 } 
@@ -228,19 +234,26 @@ function Invoke-Workday {
         }
         foreach ($slot in $config.Layout.Slots) {
             $action = {
-                $title = if ($slot.App -eq 'CopilotApp') { 'Copilot' }
-                elseif ($slot.App -eq 'Tasks') {
+                $processNames = $slot.ProcessNames
+                $title = $null
+                if ($slot.App -in @('Assistant', 'Music')) {
+                    $app = Get-WorkdayAppChoice -Role $slot.App
+                    if (-not $app) { return (New-WorkdayActionResult -Status Skipped -Message "No app is chosen (Apps.$($slot.App) = None).") }
+                    $processNames = $app.ProcessNames
+                    $title = $app.Title
+                } elseif ($slot.App -eq 'Tasks') {
                     if (-not $script:TaskFile) { throw 'No daily task file is available for layout.' }
-                    [IO.Path]::GetFileName($script:TaskFile)
-                } else { $null }
-                Set-WorkdayWindow -ProcessNames $slot.ProcessNames -TitleContains $title -Area $script:WorkdayArea `
+                    $title = [IO.Path]::GetFileName($script:TaskFile)
+                }
+                Set-WorkdayWindow -ProcessNames $processNames -TitleContains $title -Area $script:WorkdayArea `
                     -Column $slot.Column -Columns $slot.Columns -Row $slot.Row -Rows $slot.Rows
             }
             $null = Invoke-WorkdayStep -Run $run -Name "Layout/$($slot.App)" `
                 -Enabled ($config.Steps.Layout -and $config.Steps[$slot.App]) -Action $action
         }
         $null = Invoke-WorkdayStep -Run $run -Name 'Minimize windows' -Enabled $config.Startup.MinimizeWindows -Action { Hide-WorkdayWindows }
-        Write-Host "`nWelcome to your workday! Profile: $($config.Name)" -ForegroundColor Cyan
+        $machine = if ($config.Runtime.LocalSettingsPath) { "; this PC's settings: $($config.Runtime.LocalSettingsPath)" } else { '' }
+        Write-Host "`nWelcome to your workday! Profile: $($config.Name)$machine" -ForegroundColor Cyan
         foreach ($result in $run.Results) { Write-Host "[$($result.Status)] $($result.Name): $($result.Message)" }
         Write-Host "`nToday's trick: $(Get-DailyTip)"
         if (@($run.Results | Where-Object Status -EQ 'Failed').Count) { return 1 }

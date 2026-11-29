@@ -69,6 +69,7 @@ Invoke-ScriptAnalyzer -Path . -Recurse -Severity Warning   # reported only; abou
 ## Architecture notes
 
 - **Strict config.** `Test-WorkdayConfigurationKeys` (`Workday-Config.ps1`) hard-codes every section and key, and an unknown or missing key throws. A new setting needs both that list and `workday.config.psd1`.
+- **Per-PC settings.** `%LOCALAPPDATA%\EverydayButton\local-settings.json` (JSON, same keys) merges between the base config and a `-ConfigPath` profile. Machine-specific choices (`Apps.Assistant`, `Apps.Music`, ...) go there, not in the repo. `EVERYDAY_BUTTON_LOCAL_SETTINGS` overrides its path; `New-WorkdayTestFixture` points it into the temp fixture so tests never read the real file.
 - **Separate processes.** The timer, dashboard, maintenance, Ollama worker (JSON files via `-InputPath`/`-OutputPath`) and the Outlook calendar read each run in their own `powershell.exe`, guarded by a named mutex (`Get-WorkdayMutexName`, scoped per profile).
 - **Planning files** live at `%OneDriveCommercial%\Documents\3. PLANNING\<year>\YYYYMMDD - day tasks.txt`. `[ ]` items carry over; `[x]`/`[-]` don't. Preserve the `[meetings:start]`/`[meetings:end]`, `[backlog:reviewed]`, `[planned:yyyy-MM-dd]` and `[meeting:...]` markers.
 - **Local AI** (`Workday-Intelligence.ps1`) only calls `http://127.0.0.1:11434`. It never downloads models, rejects redirects and requires source review. Email bodies are opt-in.

@@ -2,8 +2,8 @@ function Test-WorkdayConfigurationKeys {
     param([hashtable]$Configuration)
     $sections = @{
         Planning    = @('OneDriveVariable', 'RelativeRoot', 'Template', 'CarryOver', 'IncludeMeetings', 'IncludeMeetingSubjects', 'CalendarTimeoutSeconds')
-        Apps        = @('PlaylistUrl', 'PyCharmPaths', 'DockerTimeoutSeconds', 'OllamaTimeoutSeconds')
-        Steps       = @('Mute', 'Outlook', 'Firefox', 'PyCharm', 'PlanningFolder', 'Tasks', 'Meetings', 'Docker', 'Ollama', 'Layout', 'Timer', 'Dashboard', 'Health', 'Maintenance', 'CopilotApp')
+        Apps        = @('Assistant', 'Music', 'PlaylistUrl', 'PyCharmPaths', 'DockerTimeoutSeconds', 'OllamaTimeoutSeconds')
+        Steps       = @('Mute', 'Outlook', 'Music', 'PyCharm', 'PlanningFolder', 'Tasks', 'Meetings', 'Docker', 'Ollama', 'Layout', 'Timer', 'Dashboard', 'Health', 'Maintenance', 'Assistant')
         Layout      = @('Monitor', 'WindowTimeoutSeconds', 'Slots')
         Startup     = @('MinimizeWindows', 'WatchMaintenance', 'CloseAfterSeconds', 'AutoStartSummary')
         AI          = @('Model', 'TimeoutSeconds', 'Synthetic', 'SyntheticRelativeRoot')
@@ -38,11 +38,50 @@ function Merge-WorkdayConfiguration {
     }
 }
 
+function Get-WorkdayLocalConfigurationPath {
+    # Per-PC choices live outside the project folder. Tests point this elsewhere (or at nothing).
+    if ($null -ne $env:EVERYDAY_BUTTON_LOCAL_SETTINGS) { return $env:EVERYDAY_BUTTON_LOCAL_SETTINGS }
+    if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { return '' }
+    return (Join-Path $env:LOCALAPPDATA 'EverydayButton\local-settings.json')
+}
+
+function ConvertTo-WorkdaySettingValue {
+    param($Value)
+    if ($Value -is [Management.Automation.PSCustomObject]) {
+        $table = @{}
+        foreach ($property in $Value.PSObject.Properties) { $table[$property.Name] = ConvertTo-WorkdaySettingValue $property.Value }
+        return $table
+    }
+    if ($Value -is [Array]) { return , @(foreach ($item in $Value) { ConvertTo-WorkdaySettingValue $item }) }
+    if ($Value -is [long] -and $Value -ge [int]::MinValue -and $Value -le [int]::MaxValue) { return [int]$Value }
+    return $Value
+}
+
+function Read-WorkdayLocalConfiguration {
+    param([string]$Path = (Get-WorkdayLocalConfigurationPath))
+    if ([string]::IsNullOrWhiteSpace($Path) -or -not [IO.File]::Exists($Path)) { return $null }
+    try {
+        $text = [IO.File]::ReadAllText($Path)
+        if ([string]::IsNullOrWhiteSpace($text)) { return $null }
+        $settings = ConvertTo-WorkdaySettingValue ($text | ConvertFrom-Json -ErrorAction Stop)
+    } catch { throw "This PC's settings file $Path is not valid JSON: $($_.Exception.Message)" }
+    if ($settings -isnot [hashtable]) { throw "This PC's settings file $Path must contain one JSON object, such as { `"Apps`": { `"Assistant`": `"Claude`" } }." }
+    if ($settings.ContainsKey('Name')) { throw "This PC's settings file $Path must not set Name; pass a profile with -ConfigPath instead." }
+    return $settings
+}
+
 function Read-WorkdayConfiguration {
     param([string]$Path = "$PSScriptRoot\workday.config.psd1")
     if (-not [IO.Path]::IsPathRooted($Path)) { $Path = Join-Path $PSScriptRoot $Path }
     $resolved = (Resolve-Path -LiteralPath $Path -ErrorAction Stop).Path
     $configuration = Import-PowerShellDataFile -LiteralPath "$PSScriptRoot\workday.config.psd1"
+    # Precedence: base config < this PC's local-settings.json < the profile passed with -ConfigPath.
+    $localPath = Get-WorkdayLocalConfigurationPath
+    $local = Read-WorkdayLocalConfiguration -Path $localPath
+    if ($local) {
+        try { Merge-WorkdayConfiguration -Base $configuration -Override $local }
+        catch { throw "$($_.Exception.Message) (in this PC's settings file $localPath)" }
+    } else { $localPath = '' }
     if ($resolved -ne (Join-Path $PSScriptRoot 'workday.config.psd1')) {
         Merge-WorkdayConfiguration -Base $configuration -Override (Import-PowerShellDataFile -LiteralPath $resolved)
     }
@@ -70,8 +109,12 @@ function Read-WorkdayConfiguration {
         foreach ($key in $slot.Keys) {
             if ($key -notin @('App', 'ProcessNames', 'Column', 'Columns', 'Row', 'Rows')) { throw "Unknown layout slot setting: $key" }
         }
-        if ($slot.App -notin @('Tasks', 'Firefox', 'Outlook', 'PyCharm', 'CopilotApp') -or -not $slot.ProcessNames) {
-            throw 'Each layout slot needs Tasks, Firefox, Outlook, PyCharm, or CopilotApp and ProcessNames.'
+        if ($slot.App -notin @('Tasks', 'Music', 'Outlook', 'PyCharm', 'Assistant')) {
+            throw 'Each layout slot needs App = Tasks, Music, Outlook, PyCharm, or Assistant.'
+        }
+        # Assistant and Music windows come from the chosen app (Apps.Assistant / Apps.Music).
+        if ($slot.App -notin @('Music', 'Assistant') -and -not $slot.ProcessNames) {
+            throw "Layout slot $($slot.App) needs ProcessNames."
         }
         foreach ($key in @('Columns', 'Rows', 'Column', 'Row')) {
             if ($slot[$key] -isnot [int]) { throw "Layout grid $key must be an integer." }
@@ -118,7 +161,9 @@ function Read-WorkdayConfiguration {
         $playlist.Scheme -notin @('http', 'https') -or $configuration.Apps.PlaylistUrl.Contains('"')) {
         throw 'Apps.PlaylistUrl must be an absolute HTTP or HTTPS URL.'
     }
-    $configuration.Runtime = @{ ConfigPath = $resolved; ProjectRoot = $PSScriptRoot }
+    if ($configuration.Apps.Assistant -cnotin @('Copilot', 'Claude', 'None')) { throw 'Apps.Assistant must be Copilot, Claude, or None.' }
+    if ($configuration.Apps.Music -cnotin @('FirefoxWeb', 'SpotifyApp', 'None')) { throw 'Apps.Music must be FirefoxWeb, SpotifyApp, or None.' }
+    $configuration.Runtime = @{ ConfigPath = $resolved; ProjectRoot = $PSScriptRoot; LocalSettingsPath = $localPath }
     return $configuration
 }
 

@@ -1,5 +1,6 @@
 . "$PSScriptRoot\Workday-Core.ps1"
 . "$PSScriptRoot\Workday-Planning.ps1"
+. "$PSScriptRoot\Workday-Outlook.ps1"
 
 function Initialize-DesktopInterop {
     if ('EverydayButton.Desktop' -as [type]) { return }
@@ -48,12 +49,114 @@ function Get-AppExecutable {
     throw "$Name was not found on PATH, in Windows App Paths, or at an expected installation location. Install it before running the button."
 }
 
+function Get-WorkdayStartAppId {
+    # Finds a Microsoft Store (packaged) app's AppUserModelID, e.g. Claude_pzs8sxrjxfjjc!Claude.
+    param([string]$Pattern)
+    $app = Get-StartApps -ErrorAction SilentlyContinue | Where-Object { $_.AppID -like $Pattern } | Select-Object -First 1
+    if ($app) { return $app.AppID }
+    return $null
+}
+
+function Invoke-WorkdayStartApp {
+    param([string]$AppId)
+    # Packaged apps are started through the shell, the same way the Start menu starts them.
+    Start-Process -FilePath 'explorer.exe' -ArgumentList "shell:AppsFolder\$AppId" | Out-Null
+}
+
 function Start-WorkdayOutlook {
     if (Test-AppRunning -Names @('OUTLOOK', 'olk')) {
         return (New-WorkdayActionResult -Status Skipped -Message 'Outlook is already running.')
     }
-    $outlook = Get-AppExecutable -Name 'OUTLOOK.EXE'
-    Start-Process -FilePath $outlook | Out-Null
+    # Classic Outlook first: only it offers the COM access that meetings and mail selection need.
+    $outlook = $null
+    try { $outlook = Get-AppExecutable -Name 'OUTLOOK.EXE' } catch { Write-Verbose $_.Exception.Message }
+    if ($outlook) {
+        Start-Process -FilePath $outlook | Out-Null
+        return
+    }
+    $newOutlook = Get-WorkdayStartAppId -Pattern 'Microsoft.OutlookForWindows_*!*'
+    if (-not $newOutlook) { throw 'Neither classic Outlook (OUTLOOK.EXE) nor new Outlook is installed. Install one, or set Steps.Outlook = $false.' }
+    Invoke-WorkdayStartApp -AppId $newOutlook
+    return (New-WorkdayActionResult -Message 'New Outlook launch requested. Classic Outlook is not installed, so meetings and mail selection are unavailable.')
+}
+
+function Get-WorkdayAppChoice {
+    # The process names and window title of the app chosen for a role in Apps.Assistant or Apps.Music.
+    param([ValidateSet('Assistant', 'Music')][string]$Role)
+    $choice = (Get-WorkdayConfiguration).Apps[$Role]
+    $catalog = @{
+        Copilot    = @{ Label = 'GitHub Copilot desktop app'; ProcessNames = @('github', 'copilotapp', 'copilotapphost'); Title = 'Copilot' }
+        Claude     = @{ Label = 'Claude desktop app'; ProcessNames = @('claude'); Title = 'Claude' }
+        FirefoxWeb = @{ Label = 'Spotify in Firefox'; ProcessNames = @('firefox'); Title = $null }
+        SpotifyApp = @{ Label = 'Spotify desktop app'; ProcessNames = @('Spotify'); Title = $null }
+    }
+    if ($choice -eq 'None') { return $null }
+    $app = $catalog[$choice]
+    return [pscustomobject]@{ Name = $choice; Label = $app.Label; ProcessNames = $app.ProcessNames; Title = $app.Title }
+}
+
+function Get-WorkdayAppLabel {
+    param([ValidateSet('Assistant', 'Music')][string]$Role)
+    $app = Get-WorkdayAppChoice -Role $Role
+    if ($app) { return $app.Label }
+    return "$($Role.ToLowerInvariant()) app (none chosen)"
+}
+
+function Open-WorkdayAssistant {
+    $choice = Get-WorkdayAppChoice -Role Assistant
+    if (-not $choice) { return (New-WorkdayActionResult -Status Skipped -Message 'No assistant app is chosen (Apps.Assistant = None).') }
+    if ($choice.Name -eq 'Claude') { return (Open-WorkdayClaudeApp) }
+    return (Open-WorkdayCopilotApp)
+}
+
+function Open-WorkdayClaudeApp {
+    if (Get-AppWindow -ProcessNames @('claude') -TitleContains 'Claude') {
+        return (New-WorkdayActionResult -Status Skipped -Message 'Claude desktop window is already open.')
+    }
+    # The standalone installer puts Claude under %LOCALAPPDATA%\AnthropicClaude; the Store version is packaged.
+    $app = Join-Path $env:LOCALAPPDATA 'AnthropicClaude\claude.exe'
+    if ([IO.File]::Exists($app)) {
+        $process = Start-Process -FilePath $app -PassThru
+        if ($process) { $process.Dispose() }
+    } else {
+        $appId = Get-WorkdayStartAppId -Pattern 'Claude_*!Claude'
+        if (-not $appId) { throw "Claude desktop app was not found ($app or the Microsoft Store app). Install it, or set Apps.Assistant to Copilot or None." }
+        Invoke-WorkdayStartApp -AppId $appId
+    }
+    return (New-WorkdayActionResult -Message 'Claude desktop app launch requested; startup does not wait for the window.')
+}
+
+function Open-WorkdayMusic {
+    $choice = Get-WorkdayAppChoice -Role Music
+    if (-not $choice) { return (New-WorkdayActionResult -Status Skipped -Message 'No music app is chosen (Apps.Music = None).') }
+    if ($choice.Name -eq 'SpotifyApp') { return (Open-WorkdaySpotifyApp) }
+    return (Start-WorkdayFirefox)
+}
+
+function Get-SpotifyAppUri {
+    # https://open.spotify.com/playlist/<id>?si=... -> spotify:playlist:<id>
+    param([string]$Url)
+    $uri = [uri]$Url
+    $parts = @($uri.AbsolutePath.Trim('/').Split('/') | Where-Object { $_ })
+    if ($uri.Host -ne 'open.spotify.com' -or $parts.Count -lt 2 -or $parts[-1] -notmatch '^[A-Za-z0-9]+$') {
+        throw 'Apps.PlaylistUrl must be an open.spotify.com link (for example https://open.spotify.com/playlist/<id>) to open it in the Spotify app.'
+    }
+    return "spotify:$($parts[-2]):$($parts[-1])"
+}
+
+function Test-SpotifyAppInstalled {
+    # The standalone app registers spotify:\shell\open\command; the Store app registers only the spotify: key.
+    return [bool](Test-Path -LiteralPath 'Registry::HKEY_CLASSES_ROOT\spotify')
+}
+
+function Open-WorkdaySpotifyApp {
+    $target = Get-SpotifyAppUri -Url (Get-WorkdayConfiguration).Apps.PlaylistUrl
+    if (-not (Test-SpotifyAppInstalled)) {
+        throw 'The Spotify desktop app is not installed (no spotify: link handler). Install it, or set Apps.Music to FirefoxWeb or None.'
+    }
+    # The spotify: link opens the playlist in the app, starting it if needed; a running app is reused.
+    Start-Process -FilePath $target | Out-Null
+    return (New-WorkdayActionResult -Message 'Playlist opened in the Spotify desktop app.')
 }
 
 function Start-WorkdayPyCharm {
@@ -199,7 +302,10 @@ function Set-WorkdayWindow {
 function Get-WorkdayKeepVisibleProcessIds {
     $ids = [Collections.Generic.List[int]]::new()
     $ids.Add($PID)
-    foreach ($process in @(Get-Process -Name @('OUTLOOK', 'olk', 'firefox') -ErrorAction SilentlyContinue)) {
+    $names = @('OUTLOOK', 'olk')
+    $music = Get-WorkdayAppChoice -Role Music
+    if ($music) { $names += $music.ProcessNames }
+    foreach ($process in @(Get-Process -Name $names -ErrorAction SilentlyContinue)) {
         $ids.Add($process.Id)
     }
     if ($script:WorkdayToolProcesses) {
@@ -208,13 +314,14 @@ function Get-WorkdayKeepVisibleProcessIds {
             if ($tool -and -not $tool.Process.HasExited) { $ids.Add($tool.Process.Id) }
         }
     }
-    # Dashboards already open from an earlier run are identified by their window titles; the Copilot
+    # Dashboards already open from an earlier run are identified by their window titles; the assistant
     # desktop app is opened by startup without waiting, so its window must not be minimized either.
+    $assistant = Get-WorkdayAppChoice -Role Assistant
     foreach ($window in [EverydayButton.Desktop]::GetWindows()) {
         if ($window.Title -eq 'Everyday Button - Performance dashboard') { $ids.Add($window.ProcessId) }
-        elseif ($window.Title -like '*Copilot*') {
+        elseif ($assistant -and $window.Title -like "*$($assistant.Title)*") {
             $process = Get-Process -Id $window.ProcessId -ErrorAction SilentlyContinue
-            if ($process -and $process.ProcessName -in @('github', 'copilotapp', 'copilotapphost')) { $ids.Add($window.ProcessId) }
+            if ($process -and $process.ProcessName -in $assistant.ProcessNames) { $ids.Add($window.ProcessId) }
         }
     }
     return $ids.ToArray()
@@ -224,5 +331,6 @@ function Hide-WorkdayWindows {
     Initialize-DesktopInterop
     $count = [EverydayButton.Desktop]::MinimizeWindows((Get-WorkdayKeepVisibleProcessIds),
         [EverydayButton.Desktop]::GetConsoleWindows())
-    return (New-WorkdayActionResult -Message "$count window(s) minimized; Outlook, Firefox, and Copilot are left unminimized; progress console and dashboard stay visible.")
+    $kept = @('Outlook') + @(foreach ($role in @('Music', 'Assistant')) { $app = Get-WorkdayAppChoice -Role $role; if ($app) { $app.Label } })
+    return (New-WorkdayActionResult -Message "$count window(s) minimized; $($kept -join ', ') left unminimized; progress console and dashboard stay visible.")
 }
