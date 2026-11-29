@@ -194,7 +194,7 @@ function Set-FocusTimerDeadline {
 }
 
 function New-FocusTimerForm {
-    param([ValidateRange(1, 1440)][int]$Minutes = 60, [string]$TaskPath, [bool]$EnableLogging = $false, [bool]$FlashOnExpiry = $false)
+    param([ValidateRange(1, 1440)][int]$Minutes = 60, [string]$TaskPath, [bool]$EnableLogging = $false, [bool]$FlashOnExpiry = $false, [string]$Notice)
     $form = New-Object System.Windows.Forms.Form
     $form.Text = 'Everyday Button - Focus timer'
     $form.ClientSize = [Drawing.Size]::new(440, 465)
@@ -209,6 +209,7 @@ function New-FocusTimerForm {
     $countdown.SetBounds(10, 10, 420, 85)
     $status = New-Object System.Windows.Forms.Label
     $status.Text = 'Ready. The timer will not start until you click Start.'
+    if ($Notice) { $status.Text = $Notice }
     $status.TextAlign = 'MiddleCenter'
     $status.SetBounds(10, 100, 420, 45)
     $durationLabel = New-Object System.Windows.Forms.Label
@@ -573,9 +574,14 @@ if ($MyInvocation.InvocationName -ne '.') {
             Add-Type -Path "$PSScriptRoot\Workday-Desktop.cs"
         }
         $config = Get-WorkdayConfiguration
-        if ($Mode -eq 'Timer' -and $config.Steps.Tasks -and -not $TaskPath) { $TaskPath = Get-DailyTaskPath }
+        $notice = ''
+        if ($Mode -eq 'Timer' -and $config.Steps.Tasks -and -not $TaskPath) {
+            # A standalone timer never prompts for the task folder; without one it logs to CSV only.
+            try { $TaskPath = Get-DailyTaskPath -Date (Get-Date) }
+            catch { $notice = "CSV-only logging: $($_.Exception.Message)" }
+        }
         $form = if ($Mode -eq 'Timer') {
-            New-FocusTimerForm -Minutes $config.Timer.Minutes -TaskPath $TaskPath `
+            New-FocusTimerForm -Minutes $config.Timer.Minutes -TaskPath $TaskPath -Notice $notice `
                 -EnableLogging $config.Timer.LogCompletedSessions -FlashOnExpiry $config.Timer.FlashOnExpiry
         } else { New-PerformanceDashboardForm }
         # A hidden PowerShell startup can also hide the form's first native show.

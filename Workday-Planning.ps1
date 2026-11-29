@@ -1,4 +1,21 @@
 function Get-PlanningRoot {
+    # The one place that decides where task files live. It never prompts and never creates the root:
+    # entry points choose the folder first (Resolve-WorkdayTaskFolder), and child processes read the saved choice.
+    $config = Get-WorkdayConfiguration
+    $root = $config.Planning.Root
+    if ($root) {
+        if (-not [IO.Directory]::Exists($root)) {
+            throw "The saved task folder does not exist: $root. It was not recreated (OneDrive or Dropbox may not have synced yet, or the drive is missing). Restore it, or run start-of-day or end-of-day with -ChooseTaskFolder."
+        }
+        return $root
+    }
+    if (-not $config.Runtime.PlanningFromProfile) {
+        throw 'No task folder has been chosen on this PC yet. Run start-of-day or end-of-day to choose one (or pass -ChooseTaskFolder).'
+    }
+    return (Get-WorkdayVariablePlanningRoot)
+}
+
+function Get-WorkdayVariablePlanningRoot {
     $settings = (Get-WorkdayConfiguration).Planning
     $oneDrive = [Environment]::GetEnvironmentVariable($settings.OneDriveVariable)
     if ([string]::IsNullOrWhiteSpace($oneDrive)) { throw "Environment variable $($settings.OneDriveVariable) is not set. Configure your work OneDrive first." }

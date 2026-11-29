@@ -1,9 +1,10 @@
-param([string]$ConfigPath = "$PSScriptRoot\workday.config.psd1")
+param([string]$ConfigPath = "$PSScriptRoot\workday.config.psd1", [switch]$ChooseTaskFolder)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\Workday-Desktop.ps1"
 . "$PSScriptRoot\Workday-EndSession.ps1"
 . "$PSScriptRoot\Workday-Tools.ps1" -ConfigPath $ConfigPath
 . "$PSScriptRoot\Workday-NextDay.ps1"
+. "$PSScriptRoot\Workday-TaskFolder.ps1"
 
 function Confirm-EndSessionAction {
     param($Form, [string]$Message)
@@ -477,6 +478,10 @@ if ($MyInvocation.InvocationName -ne '.') {
     if (-not $created) { $mutex.Dispose(); exit 0 }
     $run = $null
     try {
+        # Choose the task folder before the window and its review, preparation or summary helpers start.
+        if ($ChooseTaskFolder -or (Test-WorkdayTaskFolderNeeded -Entry End)) {
+            $null = Resolve-WorkdayTaskFolder -Interactive:([Environment]::UserInteractive) -Choose:$ChooseTaskFolder
+        }
         $run = New-WorkdayRun -Kind end-of-day
         Initialize-WorkdayForms
         Initialize-DesktopInterop

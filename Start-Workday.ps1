@@ -1,11 +1,13 @@
 param(
     [string]$ConfigPath = "$PSScriptRoot\workday.config.psd1",
-    [switch]$Maintenance
+    [switch]$Maintenance,
+    [switch]$ChooseTaskFolder
 )
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\Workday-Desktop.ps1"
 . "$PSScriptRoot\Workday-System.ps1"
+. "$PSScriptRoot\Workday-TaskFolder.ps1"
 
 function Test-AppRunning {
     param([string[]]$Names)
@@ -342,6 +344,10 @@ if ($MyInvocation.InvocationName -ne '.') {
     try {
         Initialize-WorkdayConfiguration -Path $ConfigPath
         if ($Maintenance) { exit (Invoke-WorkdayMaintenance -InstallUpdates) }
+        # Choose the task folder before the dashboard, timer or any other child process starts.
+        if ($ChooseTaskFolder -or (Test-WorkdayTaskFolderNeeded -Entry Start)) {
+            $null = Resolve-WorkdayTaskFolder -Interactive:([Environment]::UserInteractive) -Choose:$ChooseTaskFolder
+        }
         $exitCode = Invoke-Workday
         if ((Watch-WorkdayMaintenance) -ne 0) { $exitCode = 1 }
         if ($exitCode -eq 0) { Wait-WorkdayWelcome }

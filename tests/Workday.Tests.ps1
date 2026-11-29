@@ -3,7 +3,7 @@ Describe 'Everyday Button isolated and native checks' {
         @{ Suite = 'Start-Workday' }, @{ Suite = 'Workflow-Upgrade' }, @{ Suite = 'Network' },
         @{ Suite = 'System-Features' }, @{ Suite = 'End-Session' },
         @{ Suite = 'Desktop.Native' }, @{ Suite = 'Dashboard.Native' },
-        @{ Suite = 'End-Day.Native' }, @{ Suite = 'Tools.Launch' }, @{ Suite = 'Intelligence' }, @{ Suite = 'Next-Day' }
+        @{ Suite = 'End-Day.Native' }, @{ Suite = 'Tools.Launch' }, @{ Suite = 'Intelligence' }, @{ Suite = 'Next-Day' }, @{ Suite = 'Task-Folder' }
     ) {
         param($Suite)
         $hostPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"

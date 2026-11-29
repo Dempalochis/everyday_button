@@ -10,6 +10,9 @@ function New-WorkdayTestFixture {
     $config = Get-WorkdayConfiguration
     $config.Planning.OneDriveVariable = 'EVERYDAY_BUTTON_TEST_ONEDRIVE'
     $config.Planning.RelativeRoot = 'Planning'
+    # Like a profile with its own planning location: no saved folder, no prompt.
+    $config.Planning.Root = ''
+    $config.Runtime.PlanningFromProfile = $true
     $config.Logging.RootVariable = 'EVERYDAY_BUTTON_TEST_DATA'
     $config.Logging.RelativeRoot = 'Runtime'
     $config.Logging.Transcript = $false

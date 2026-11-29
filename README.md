@@ -21,14 +21,14 @@ Implemented as of November 2026:
 | Area | Available now |
 | --- | --- |
 | Morning workspace | Outlook (classic or new), a music app (Spotify in Firefox or the Spotify desktop app), Notepad++, Explorer, PyCharm welcome screen, Docker Desktop, Ollama, and an assistant app (GitHub Copilot or Claude desktop); reuse running apps where appropriate. |
-| Daily planning | Year-safe OneDrive folders, task templates, unfinished-task carry-over, and classic Outlook meeting times/subjects. |
+| Daily planning | A task folder chosen once per PC (OneDrive, Dropbox or any local folder) with year subfolders, task templates, unfinished-task carry-over, and classic Outlook meeting times/subjects. |
 | Focus | Configurable paused timer, visible expiry alert, durable focus-session CSV, and task-file entries with retry protection. |
 | Desktop | Volume-preserving mute, three side-by-side columns for Outlook/music/assistant, and minimization of other apps. |
 | System visibility | Non-admin CPU/GPU/RAM/disk/process dashboard, live startup/waiting time, finished/error details, separate maintenance status, and free-space/uptime/pending-reboot reporting. |
 | Maintenance | Background weekly app-version checks/Copilot updates, daily Windows/Defender checks, and explicit Docker/Ollama installation mode. |
 | End of day | Numbered steps, saved-task/focus summary, confirmed next-weekday preparation, graceful app-close queue, separately confirmed terminal/tray-app closure, background-tool stops, and shutdown. |
 | Local AI | Reviewed morning briefs and end-of-day reflections from calendar/tasks and opt-in selected Outlook emails; installed local-model guards and bounded background inference. |
-| Demo and testing | Isolated yesterday fixtures/buttons, eleven Pester check suites, and an optional live synthetic Ollama test. |
+| Demo and testing | Isolated yesterday fixtures/buttons, twelve Pester check suites, and an optional live synthetic Ollama test. |
 | Foundation | PSD1 settings, per-PC `local-settings.json` and Focus profile, structured results, per-step/total timings, transcripts, and duplicate-run guards with profile-specific timer/dashboard/end-session instances. |
 
 The workflow is local automation, not an always-on service. It does not install
@@ -48,11 +48,13 @@ From the project directory:
 | Review and finish the day | `.\end-of-day.bat` |
 | Finish using the same Focus profile | `.\end-of-day.bat -ConfigPath .\profiles\focus.psd1` |
 | Explicitly request maintenance/app installation | `.\start-of-day.bat -Maintenance` |
+| Change this PC's task folder | `.\start-of-day.bat -ChooseTaskFolder` (or `.\end-of-day.bat -ChooseTaskFolder`) |
 | Create isolated yesterday demo data/buttons | `.\New-WorkdayDemo.ps1` |
 
-Before first use, check the [requirements](#requirements), confirm that
-`OneDriveCommercial` points to your work OneDrive, and review
-`workday.config.psd1`. Disable steps for apps you do not have installed.
+Before first use, check the [requirements](#requirements) and review
+`workday.config.psd1`. On the first run, start-of-day (or end-of-day) asks once
+for the folder that holds your daily task files; see
+[Daily planning](#daily-planning-and-window-handling). Disable steps for apps you do not have installed.
 Keep the scripts, C# helpers, configuration, profiles, and templates together.
 Double-clicking either batch file uses the default configuration.
 After updating scripts, close and reopen existing dashboard/end-of-day windows
@@ -197,12 +199,32 @@ Profiles share daily files unless their planning roots differ.
 
 ### Daily planning and window handling
 
-The default planning folder is derived from the work OneDrive environment variable:
+**Choosing the task folder.** The first time start-of-day or end-of-day needs task
+files on a PC, it opens a folder picker in front of all other windows. That folder
+becomes the planning root, and task files go in a year subfolder inside it:
 
-`%OneDriveCommercial%\Documents\3. PLANNING\<current year>`
+`<chosen folder>\<current year>\YYYYMMDD - day tasks.txt`
 
-Missing planning/year folders are created. An unset or missing OneDrive root is
-an explicit error; the script does not silently write tasks somewhere else.
+- The picker pre-selects `%OneDriveCommercial%\Documents\3. PLANNING` when work
+  OneDrive is set up, otherwise `<Dropbox>\3. PLANNING`, otherwise Documents.
+  It is only a suggestion.
+- The folder must be a full path outside the project folder, and writable (a test
+  file is written and deleted). The year folder is shown before you confirm.
+- The choice is saved for this PC only, as `Planning.Root` in
+  `%LOCALAPPDATA%\EverydayButton\local-settings.json`. Later runs, the timer,
+  the dashboard and the summary helper use it without asking.
+- **Cancel** stops the button with an error and a nonzero exit code. Nothing is
+  created, and tasks are never written somewhere else.
+- Run either button with `-ChooseTaskFolder` to pick a different folder later.
+- If the saved folder is missing (OneDrive or Dropbox has not synced yet, or a
+  drive is disconnected), it is **not** recreated. The button offers to choose
+  another folder or stop.
+- Only the two buttons ever ask. A timer or dashboard started on its own uses the
+  saved folder; without one, the timer logs focus blocks to CSV only and says so.
+- A profile that sets its own `Planning.OneDriveVariable`/`RelativeRoot` (or
+  `Planning.Root`) uses that location and never asks, like the demo and test profiles.
+
+Year subfolders are created as needed, and carry-over works across years.
 
 The filename is `YYYYMMDD - day tasks.txt`, for example
 `20261110 - day tasks.txt`. Existing task files are reused, not regenerated.
@@ -523,7 +545,7 @@ From the project directory in Windows PowerShell, run:
 Invoke-Pester
 ```
 
-`tests\Workday.Tests.ps1` runs eleven check suites in isolated Windows PowerShell
+`tests\Workday.Tests.ps1` runs twelve check suites in isolated Windows PowerShell
 processes, compatible with the installed Pester 3.4. The `.Checks.ps1` scripts
 can also be run individually with `powershell.exe -NoProfile -STA -File`.
 
@@ -553,7 +575,8 @@ real Outlook permissions, Copilot app availability, or closing user terminals.
 
 | Symptom | What to check |
 | --- | --- |
-| Planning cannot start | Confirm the configured OneDrive environment variable and its root folder exist. Year subfolders are created automatically. |
+| Planning cannot start | Run a button with `-ChooseTaskFolder`. If the saved folder is missing, let OneDrive or Dropbox finish syncing (or reconnect the drive) first; it is never recreated automatically. A profile with its own `Planning.OneDriveVariable` needs that variable and folder to exist. |
+| The timer says "CSV-only logging" | No task folder is saved on this PC yet, or it is missing. Run start-of-day once to choose it. |
 | Startup fails to open the assistant or music app | Choose the installed app in `local-settings.json` (`Apps.Assistant`, `Apps.Music`), or set it to `None`. |
 | Meetings are missing | Use classic Outlook; new Outlook has no COM access, so the meeting steps are Skipped. Its COM interface may take time to become ready; calendar access is bounded and failures are logged. An already-open task file is deliberately protected from header refresh. |
 | A window will not fit | Check the selected monitor, app minimum size, and DPI compatibility. Try a two-column profile or another monitor; placement errors include actual bounds. |

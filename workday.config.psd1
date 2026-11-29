@@ -1,6 +1,9 @@
 @{
     Name = 'default'
     Planning = @{
+        # Task-file folder chosen on first run and saved in this PC's local-settings.json; '' = not chosen yet.
+        # OneDriveVariable + RelativeRoot only pre-select the picker (a profile that sets them uses them directly).
+        Root = ''
         OneDriveVariable = 'OneDriveCommercial'
         RelativeRoot = 'Documents\3. PLANNING'
         Template = 'templates\daily-tasks.txt'
