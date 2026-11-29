@@ -10,6 +10,12 @@
 
 ### Added
 
+- First-run task-folder picker: the folder chosen once per PC (work OneDrive, Dropbox
+  or any folder) becomes the planning root, saved as `Planning.Root` in
+  `local-settings.json`. Cancel, unwritable folders, folders inside the project and a
+  missing saved folder are explicit errors; nothing is recreated or written elsewhere.
+  `-ChooseTaskFolder` on both buttons changes it. A standalone timer without a saved
+  folder logs to CSV only.
 - Per-PC settings in `%LOCALAPPDATA%\EverydayButton\local-settings.json` (plain JSON,
   same keys as `workday.config.psd1`). A `-ConfigPath` profile still wins.
 - `Apps.Assistant` (`Copilot`, `Claude` or `None`) chooses the assistant desktop app

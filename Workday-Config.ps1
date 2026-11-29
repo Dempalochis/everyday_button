@@ -1,7 +1,7 @@
 function Test-WorkdayConfigurationKeys {
     param([hashtable]$Configuration)
     $sections = @{
-        Planning    = @('OneDriveVariable', 'RelativeRoot', 'Template', 'CarryOver', 'IncludeMeetings', 'IncludeMeetingSubjects', 'CalendarTimeoutSeconds')
+        Planning    = @('Root', 'OneDriveVariable', 'RelativeRoot', 'Template', 'CarryOver', 'IncludeMeetings', 'IncludeMeetingSubjects', 'CalendarTimeoutSeconds')
         Apps        = @('Assistant', 'Music', 'PlaylistUrl', 'PyCharmPaths', 'DockerTimeoutSeconds', 'OllamaTimeoutSeconds')
         Steps       = @('Mute', 'Outlook', 'Music', 'PyCharm', 'PlanningFolder', 'Tasks', 'Meetings', 'Docker', 'Ollama', 'Layout', 'Timer', 'Dashboard', 'Health', 'Maintenance', 'Assistant')
         Layout      = @('Monitor', 'WindowTimeoutSeconds', 'Slots')
@@ -70,6 +70,22 @@ function Read-WorkdayLocalConfiguration {
     return $settings
 }
 
+function Save-WorkdayLocalSetting {
+    # Sets one Section.Key in this PC's local-settings.json, keeping every other setting in the file.
+    param([string]$Section, [string]$Key, $Value, [string]$Path = (Get-WorkdayLocalConfigurationPath))
+    if ([string]::IsNullOrWhiteSpace($Path)) { throw "This PC's settings file has no location (LOCALAPPDATA is not set)." }
+    $settings = Read-WorkdayLocalConfiguration -Path $Path
+    if (-not $settings) { $settings = @{} }
+    if ($settings[$Section] -isnot [hashtable]) { $settings[$Section] = @{} }
+    $settings[$Section][$Key] = $Value
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path))
+    $temporary = "$Path.$([guid]::NewGuid().ToString('N')).tmp"
+    try {
+        [IO.File]::WriteAllText($temporary, ($settings | ConvertTo-Json -Depth 10), [Text.UTF8Encoding]::new($false))
+        if ([IO.File]::Exists($Path)) { [IO.File]::Replace($temporary, $Path, [NullString]::Value) } else { [IO.File]::Move($temporary, $Path) }
+    } finally { if ([IO.File]::Exists($temporary)) { [IO.File]::Delete($temporary) } }
+}
+
 function Read-WorkdayConfiguration {
     param([string]$Path = "$PSScriptRoot\workday.config.psd1")
     if (-not [IO.Path]::IsPathRooted($Path)) { $Path = Join-Path $PSScriptRoot $Path }
@@ -82,8 +98,17 @@ function Read-WorkdayConfiguration {
         try { Merge-WorkdayConfiguration -Base $configuration -Override $local }
         catch { throw "$($_.Exception.Message) (in this PC's settings file $localPath)" }
     } else { $localPath = '' }
+    $planningFromProfile = $false
     if ($resolved -ne (Join-Path $PSScriptRoot 'workday.config.psd1')) {
-        Merge-WorkdayConfiguration -Base $configuration -Override (Import-PowerShellDataFile -LiteralPath $resolved)
+        $profileSettings = Import-PowerShellDataFile -LiteralPath $resolved
+        Merge-WorkdayConfiguration -Base $configuration -Override $profileSettings
+        # A profile that sets its own planning location wins over this PC's saved task folder.
+        $planning = $profileSettings.Planning
+        if ($planning -is [hashtable] -and -not $planning.ContainsKey('Root') -and
+            ($planning.ContainsKey('OneDriveVariable') -or $planning.ContainsKey('RelativeRoot'))) {
+            $configuration.Planning.Root = ''
+            $planningFromProfile = $true
+        }
     }
     Test-WorkdayConfigurationKeys -Configuration $configuration
     if ($configuration.Name -isnot [string] -or $configuration.Name -notmatch '^[a-zA-Z0-9][a-zA-Z0-9._-]*$') { throw 'Profile Name must be a simple filename-safe identifier.' }
@@ -163,7 +188,14 @@ function Read-WorkdayConfiguration {
     }
     if ($configuration.Apps.Assistant -cnotin @('Copilot', 'Claude', 'None')) { throw 'Apps.Assistant must be Copilot, Claude, or None.' }
     if ($configuration.Apps.Music -cnotin @('FirefoxWeb', 'SpotifyApp', 'None')) { throw 'Apps.Music must be FirefoxWeb, SpotifyApp, or None.' }
-    $configuration.Runtime = @{ ConfigPath = $resolved; ProjectRoot = $PSScriptRoot; LocalSettingsPath = $localPath }
+    $taskRoot = $configuration.Planning.Root
+    if ($taskRoot -isnot [string] -or ($taskRoot -and (-not [IO.Path]::IsPathRooted($taskRoot) -or $taskRoot -match '(^|[\\/])\.\.([\\/]|$)'))) {
+        throw 'Planning.Root must be empty (choose on first run) or a full folder path such as C:\Users\me\Dropbox\PLANNING.'
+    }
+    $configuration.Runtime = @{
+        ConfigPath = $resolved; ProjectRoot = $PSScriptRoot; LocalSettingsPath = $localPath
+        PlanningFromProfile = $planningFromProfile
+    }
     return $configuration
 }
 
