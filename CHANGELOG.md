@@ -18,6 +18,11 @@
 
 ### Added
 
+- `buttons\` folder of standalone quick-action `.bat` files, grouped as backup,
+  cleanup, docker, network, power, productivity and system, each with a README.
+  They run on their own and are not part of the start/end-of-day steps. A few ask
+  for administrator rights through a Windows prompt (restore point, IP renew, Wi-Fi
+  repair), and destructive ones ask **Y/N** first.
 - First-run task-folder picker: the folder chosen once per PC (work OneDrive, Dropbox
   or any folder) becomes the planning root, saved as `Planning.Root` in
   `local-settings.json`. Cancel, unwritable folders, folders inside the project and a
