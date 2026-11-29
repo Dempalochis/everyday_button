@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Fixed
+
+- `start-of-day.bat` and `end-of-day.bat` (and the demo buttons that call them) now work
+  when launched from PowerShell 7: they clear the inherited `PSModulePath` so Windows
+  PowerShell 5.1 loads its own modules.
+- `New-WorkdayDemo.ps1` refreshes its demo profile and buttons when they are outdated
+  (for example after the `Steps.Music`/`Steps.Assistant` rename); demo data is still kept.
+
 ### Changed
 
 - **Breaking for custom profiles:** `Steps.Firefox` is now `Steps.Music` and
