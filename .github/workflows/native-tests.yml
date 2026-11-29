@@ -1,0 +1,56 @@
+name: Native tests (self-hosted)
+
+# Runs the full suite on a real Windows PC (the self-hosted runner) so the
+# checks that hosted runners can't do for real - Core Audio, an interactive
+# desktop - actually run. Hosted CI (ci.yml) stays the required check.
+#
+# Not triggered on pull_request: the runner is a personal PC that is often
+# offline, and a queued job would leave every PR pending. Run it for a branch
+# with:  gh workflow run native-tests.yml --ref <branch>
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The suites drive the real desktop; never let two runs overlap.
+concurrency:
+  group: native-tests-desktop
+  cancel-in-progress: false
+
+jobs:
+  native-tests:
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Require an interactive desktop session
+        shell: powershell
+        run: |
+          $session = (Get-Process -Id $PID).SessionId
+          if ($session -eq 0 -or -not [Environment]::UserInteractive) {
+            throw "The runner has no interactive desktop (session $session). Run it with run.cmd while logged in, not as a Windows service."
+          }
+          "Interactive desktop session $session as $env:USERNAME."
+
+      # Same command as hosted CI: Windows PowerShell 5.1 with its inbox Pester 3.4.
+      - name: Tests (Pester 3.4, Windows PowerShell)
+        shell: powershell
+        run: |
+          Import-Module Pester -RequiredVersion 3.4.0 -Force
+          Invoke-Pester -Path .\tests -EnableExit
+
+      # Pester hides child-process output, so run the audio suite directly and
+      # fail if the no-device skip fired: on this PC the Core Audio check must run.
+      - name: Core Audio check ran (not skipped)
+        shell: powershell
+        run: |
+          $output = & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -STA -ExecutionPolicy Bypass -File .\tests\Workflow-Upgrade.Checks.ps1 *>&1 | Out-String
+          if ($LASTEXITCODE -ne 0) { $output; throw "Workflow-Upgrade checks failed (exit code $LASTEXITCODE)." }
+          if ($output -match 'Skipped Core Audio check') {
+            throw 'The Core Audio check was skipped: this runner has no default playback device. Connect or enable an audio output.'
+          }
+          'Core Audio check ran against the default playback device.'

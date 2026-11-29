@@ -15,7 +15,8 @@ Everyday Button is a personal Windows desktop automation tool, written in PowerS
 - `Workday-Desktop.cs`, `Workday-Audio.cs`: C# compiled at runtime with `Add-Type -Path`. There is no build step.
 - `workday.config.psd1`: base config. `profiles\*.psd1`: partial overrides. `templates\daily-tasks.txt`: task-file template.
 - `tests\Workday.Tests.ps1`: the Pester runner. `tests\*.Checks.ps1`: standalone suites. `tests\Test-Helpers.ps1`: fixtures.
-- `.github\workflows\ci.yml`: lint and tests on `windows-latest`.
+- `.github\workflows\ci.yml`: lint, format check and tests on `windows-latest` (the required check).
+- `.github\workflows\native-tests.yml`: the full suite on the self-hosted runner (a real PC with audio and a desktop). Runs on push to `main` and on demand: `gh workflow run native-tests.yml --ref <branch>`. It fails if the Core Audio check was skipped.
 
 ## Setup
 
@@ -84,7 +85,8 @@ Invoke-ScriptAnalyzer -Path . -Recurse -Severity Warning   # reported only; abou
 ## Gotchas
 
 - **Audio device required.** `Workflow-Upgrade.Checks.ps1` reads the default playback volume through Core Audio (`Workday-Audio.cs`), read-only. If **no playback device exists**, it skips only that assertion: the COM error must be `E_NOTFOUND` (`0x80070490`). Every other error still fails. That covers hosted CI runners. There is no CI env-var check, and on a machine with audio the check must run.
-- **The skip is invisible.** It prints from the child process, and Pester discards that output, so Pester always reports `Skipped: 0`. To see it, run `tests\Workflow-Upgrade.Checks.ps1` directly.
+- **The skip is invisible.** It prints from the child process, and Pester discards that output, so Pester always reports `Skipped: 0`. To see it, run `tests\Workflow-Upgrade.Checks.ps1` directly; `native-tests.yml` does that and fails on the skip message, so keep that message text in sync.
+- **The self-hosted runner needs an interactive desktop.** Start it with `run.cmd` while logged in, not as a Windows service (session 0 has no desktop, and the job fails fast). While a job runs, the UI suites take over that PC's desktop.
 - **pwsh 7 → cmd → powershell.exe breaks module loading.** Launching a `.bat` (or `Start-Process powershell.exe`) from a pwsh 7 shell leaks pwsh 7's `PSModulePath`, and 5.1 then fails with `Import-PowerShellDataFile ... not recognized`. Claude's PowerShell tool is pwsh 7. Call `powershell.exe -File ...` directly, or clear the variable first: `$env:PSModulePath = $null`. Double-clicking and cmd are unaffected.
 - From PowerShell, `.bat` files need the `.\` prefix (`.\start-of-day.bat`), including inside `cmd /c`.
 - PSScriptAnalyzer installed from pwsh 7 isn't visible to Windows PowerShell 5.1. Run lint in pwsh, as CI does.
