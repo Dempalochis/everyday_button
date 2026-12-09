@@ -18,6 +18,9 @@
 
 ### Added
 
+- `buttons\power\deep_shutdown.bat` and `deep_restart.bat`: ask every app to close
+  normally, then shut down completely (skipping Fast Startup, so the next start is a
+  cold boot) or restart. Both give 5 seconds to cancel and never force apps closed.
 - `buttons\` folder of standalone quick-action `.bat` files, grouped as backup,
   cleanup, docker, network, power, productivity and system, each with a README.
   They run on their own and are not part of the start/end-of-day steps. A few ask
